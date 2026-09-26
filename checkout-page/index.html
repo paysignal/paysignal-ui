@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Checkout</title>
+    <meta name="robots" content="noindex" />
+    <script defer src="paysignal-ui.js"></script>
+</head>
+<body>
+    <!--
+        The whole checkout page. Copy dist/browser/paysignal-ui.js beside it and replace the three
+        placeholders when the page is deployed: they are fixed per environment and are never taken
+        from the query string, which would make this page an open redirect.
+
+          __PADDLE_CLIENT_TOKEN__  Paddle's client-side token for the environment
+          __PADDLE_SANDBOX__       the text true or false, matching that environment
+          __RETURN_URL__           https://your.app/{product}/activate, where {product} is optional
+
+        The page is opened with ?txn_id=... (or Paddle's own ?_ptxn=...) and, if the return URL has
+        {product}, ?product=... as well. Brand it however you like: the page is yours, the element
+        only opens the overlay and returns the buyer.
+    -->
+    <paysignal-checkout
+        client-token="__PADDLE_CLIENT_TOKEN__"
+        sandbox="__PADDLE_SANDBOX__"
+        return-url="__RETURN_URL__"
+    ></paysignal-checkout>
+</body>
+</html>

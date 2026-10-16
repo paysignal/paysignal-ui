@@ -37,9 +37,9 @@ await bundle.write({
 await bundle.close();
 
 // ── Copied from sibling repos ──────────────────────────────────────────────────────────────────────
-// paysignal-ui sits at paysignal/src/sdk/paysignal-ui, so four levels up is the folder holding
+// paysignal-ui sits at paysignal/repos/paysignal-ui, so three levels up is the folder holding
 // relayout and codesense.
-const siblings = join(root, '..', '..', '..', '..');
+const siblings = join(root, '..', '..', '..');
 copyFileSync(join(siblings, 'relayout', 'dist', 'css', 'relayout.css'), join(assetsDir, 'relayout.css'));
 copyFileSync(join(siblings, 'codesense', 'logos', 'dist', 'paysignal-favicon.ico'), join(assetsDir, 'paysignal-favicon.ico'));
 

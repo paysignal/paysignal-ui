@@ -48,8 +48,8 @@ export class PaySignalPulsePage extends LitElement
     override render()
     {
         return html`
-            <div class="rl-stack rl-gap-l">
-                <div class="rl-stack rl-gap-s">
+            <div class="rl-column rl-gap-l">
+                <div class="rl-column rl-gap-s">
                     <h1>Pulse</h1>
                     <p class="admin-lede">
                         Deliveries over the last two weeks: counts only, never money — the provider's own dashboard
@@ -70,7 +70,7 @@ export class PaySignalPulsePage extends LitElement
                 return html`<p>Loading…</p>`;
             case 'log-off':
                 return html`
-                    <div class="admin-notice rl-stack rl-gap-s">
+                    <div class="admin-notice rl-column rl-gap-s">
                         <strong>The delivery log is off.</strong>
                         <span>Pulse reads the log for its counts, so it needs one — see Deliveries.</span>
                     </div>
@@ -85,16 +85,16 @@ export class PaySignalPulsePage extends LitElement
     private _loaded(report: PulseReport): TemplateResult
     {
         return html`
-            <div class="rl-stack rl-gap-l">
-                <dl class="admin-detail rl-stack rl-gap-s">
-                    <div class="rl-flank rl-gap-m">
+            <div class="rl-column rl-gap-l">
+                <dl class="admin-detail rl-column rl-gap-s">
+                    <div class="rl-row rl-gap-m">
                         <dt class="admin-detail__label">Last delivery</dt>
-                        <dd>${report.lastDeliveryAt ? sinceText(report.lastDeliveryAt) : html`<span class="admin-muted">Never</span>`}</dd>
+                        <dd class="rl-width-fill">${report.lastDeliveryAt ? sinceText(report.lastDeliveryAt) : html`<span class="admin-muted">Never</span>`}</dd>
                     </div>
                     ${report.lag ? html`
-                        <div class="rl-flank rl-gap-m">
+                        <div class="rl-row rl-gap-m">
                             <dt class="admin-detail__label">Arrival lag</dt>
-                            <dd>
+                            <dd class="rl-width-fill">
                                 ${durationText(report.lag.averageSeconds)} on average, up to ${durationText(report.lag.maxSeconds)}
                                 <span class="admin-muted"> · ${report.lag.count} deliveries carried a time to compare</span>
                             </dd>
@@ -116,7 +116,7 @@ export class PaySignalPulsePage extends LitElement
         return html`
             <div class="admin-pulse-chart rl-nowrap-scroll rl-gap-xs rl-align-end" role="img" aria-label="Deliveries per day">
                 ${days.map(day => html`
-                    <div class="admin-pulse-col rl-stack rl-gap-xs rl-align-center" title=${dayDetail(day)}>
+                    <div class="admin-pulse-col rl-column rl-gap-xs rl-align-center" title=${dayDetail(day)}>
                         <span class="admin-pulse-col__count admin-muted">${day.total || ''}</span>
                         ${this._bar(day.total, max)}
                         <span class="admin-pulse-col__label admin-muted">${dayLabel(day.date)}</span>

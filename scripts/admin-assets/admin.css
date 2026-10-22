@@ -1,4 +1,4 @@
-/* Layout comes from relayout.css (rl-split, rl-cluster, rl-stack, rl-flank, rl-height-fill,
+/* Layout comes from relayout.css (rl-row, rl-column, rl-justify-between, rl-width-fill, rl-scroll,
    rl-gap-*) — this file is theme only: colour tokens plus the few admin classes relayout has no
    opinion on.
 
@@ -377,8 +377,8 @@ body {
 
 /* ── Setup ─────────────────────────────────────────────────────────────────────────────────────── */
 
-/* Inside a stack the gap spaces a heading, so its own margin would count twice. */
-.admin-main .rl-stack > h1,
+/* Inside a column the gap spaces a heading, so its own margin would count twice. */
+.admin-main .rl-column > h1,
 .admin-main h2,
 .admin-main h3 {
     margin: 0;

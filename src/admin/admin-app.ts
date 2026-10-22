@@ -150,9 +150,9 @@ export class PaySignalAdminApp extends LitElement
                 `;
             case 'allowed':
                 return html`
-                    <div class="admin-shell rl-flank rl-nowrap rl-align-stretch">
+                    <div class="admin-shell rl-row rl-nowrap rl-align-stretch">
                         ${this._sidebar()}
-                        <main class="admin-main rl-height-fill">
+                        <main class="admin-main rl-width-fill rl-scroll">
                             ${this._page()}
                         </main>
                     </div>
@@ -163,13 +163,13 @@ export class PaySignalAdminApp extends LitElement
     private _header(): TemplateResult
     {
         return html`
-            <header class="admin-topbar rl-split rl-align-center">
-                <div class="rl-cluster rl-gap-m rl-align-center">
+            <header class="admin-topbar rl-row rl-justify-between rl-align-center">
+                <div class="rl-row rl-gap-m rl-align-center">
                     ${PAYSIGNAL_MARK}
                     <span class="admin-topbar__name">PaySignal</span>
                     <span class="admin-topbar__label">ADMIN</span>
                 </div>
-                <div class="rl-cluster rl-gap-m rl-align-center">
+                <div class="rl-row rl-gap-m rl-align-center">
                     ${this._self ? html`<span class="admin-topbar__user">${this._self.name || this._self.email}</span>` : nothing}
                     <button class="admin-theme-btn" @click=${toggleTheme} aria-label="Toggle theme">
                         ${THEME_ICON}
@@ -185,8 +185,8 @@ export class PaySignalAdminApp extends LitElement
 
         // The version sits beside the nav, not in it: it is not one of the links.
         return html`
-            <div class="admin-sidebar rl-stack rl-gap-xs">
-                <nav aria-label="Admin sections" class="rl-stack rl-gap-xs">
+            <div class="admin-sidebar rl-column rl-gap-xs">
+                <nav aria-label="Admin sections" class="rl-column rl-gap-xs">
                     ${this._link('/', 'Pulse', PULSE_ICON, page === 'pulse')}
                     ${this._link('/deliveries', 'Deliveries', DELIVERIES_ICON, page === 'deliveries')}
                     ${this._link('/reconciliation', 'Reconciliation', RECONCILIATION_ICON, page === 'reconciliation')}

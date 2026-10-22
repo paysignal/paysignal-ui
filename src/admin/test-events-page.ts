@@ -85,8 +85,8 @@ export class PaySignalTestEventsPage extends LitElement
     override render()
     {
         return html`
-            <div class="rl-stack rl-gap-l">
-                <div class="rl-stack rl-gap-s">
+            <div class="rl-column rl-gap-l">
+                <div class="rl-column rl-gap-s">
                     <h1>Send test event</h1>
                     <p class="admin-lede">
                         Fires a real, simulated event at this app's destination and shows how the delivery went — the
@@ -122,7 +122,7 @@ export class PaySignalTestEventsPage extends LitElement
         const sending = this._send.kind === 'sending';
 
         return html`
-            <form class="admin-filter rl-cluster rl-gap-s" @submit=${(e: SubmitEvent) => void this._onSubmit(e)}>
+            <form class="admin-filter rl-row rl-gap-s" @submit=${(e: SubmitEvent) => void this._onSubmit(e)}>
                 ${when(this._providers.length > 1, () => html`
                     <select aria-label="Provider" .value=${this._provider} @change=${this._onProviderChange}>
                         ${this._providers.map(p => html`<option value=${p.provider}>${providerName(p.provider)}</option>`)}
@@ -148,7 +148,7 @@ export class PaySignalTestEventsPage extends LitElement
                 return html`<p role="alert">Could not send it${send.status ? ` (${send.status})` : ''}. Try again shortly.</p>`;
             case 'sent':
                 return html`
-                    <div class="admin-notice rl-stack rl-gap-s">
+                    <div class="admin-notice rl-column rl-gap-s">
                         <strong>${send.result.ok ? 'Sent.' : 'Not sent.'}</strong>
                         <span>${send.result.detail}</span>
                         ${when(send.result.eventId, eventId => html`

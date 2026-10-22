@@ -55,9 +55,9 @@ export class PaySignalReconciliationPage extends LitElement
     override render()
     {
         return html`
-            <div class="rl-stack rl-gap-l">
-                <div class="rl-stack rl-gap-s">
-                    <div class="rl-split rl-align-center">
+            <div class="rl-column rl-gap-l">
+                <div class="rl-column rl-gap-s">
+                    <div class="rl-row rl-justify-between rl-align-center">
                         <h1>Reconciliation</h1>
                         <button type="button" class="admin-btn" ?disabled=${this._checking} @click=${this._check}>
                             ${this._checking ? 'Checking…' : 'Check again'}
@@ -82,7 +82,7 @@ export class PaySignalReconciliationPage extends LitElement
                 return html`<p>Checking…</p>`;
             case 'log-off':
                 return html`
-                    <div class="admin-notice rl-stack rl-gap-s">
+                    <div class="admin-notice rl-column rl-gap-s">
                         <strong>The delivery log is off.</strong>
                         <span>Reconciliation compares Paddle's account against the log, so it needs one — see Deliveries.</span>
                     </div>
@@ -101,13 +101,13 @@ export class PaySignalReconciliationPage extends LitElement
         const summary = reconciliationSummary(report);
 
         return html`
-            <section class="rl-stack rl-gap-m" aria-label=${providerName(report.provider)}>
-                <div class="rl-cluster rl-gap-m rl-align-center">
+            <section class="rl-column rl-gap-m" aria-label=${providerName(report.provider)}>
+                <div class="rl-row rl-gap-m rl-align-center">
                     <h2>${providerName(report.provider)}</h2>
                     <span class="admin-badge admin-badge--${statusTone(summary.status)}">${summary.text}</span>
                     <span class="admin-muted">${formatTime(report.windowStart)} – ${formatTime(report.windowEnd)}</span>
                 </div>
-                <div class="admin-card rl-stack rl-gap-m">
+                <div class="admin-card rl-column rl-gap-m">
                     ${this._findings(report.findings)}
                 </div>
                 ${report.flags.length > 0 ? this._flags(report.flags) : nothing}
@@ -118,13 +118,13 @@ export class PaySignalReconciliationPage extends LitElement
     private _findings(findings: readonly SetupFinding[]): TemplateResult
     {
         return html`
-            <ul class="admin-findings rl-stack rl-gap-m">
+            <ul class="admin-findings rl-column rl-gap-m">
                 ${findings.map(finding => html`
-                    <li class="rl-flank rl-gap-m rl-align-start">
+                    <li class="rl-row rl-gap-m rl-align-start">
                         <span class="admin-finding__status">
                             <span class="admin-badge admin-badge--${statusTone(finding.status)}">${statusLabel(finding.status)}</span>
                         </span>
-                        <div class="rl-stack rl-gap-xs">
+                        <div class="rl-column rl-gap-xs rl-width-fill">
                             <strong>${finding.title}</strong>
                             <span>${finding.detail}</span>
                         </div>

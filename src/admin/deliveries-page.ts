@@ -181,8 +181,8 @@ export class PaySignalDeliveriesPage extends LitElement
     override render()
     {
         return html`
-            <div class="rl-stack rl-gap-l">
-                <div class="rl-stack rl-gap-s">
+            <div class="rl-column rl-gap-l">
+                <div class="rl-column rl-gap-s">
                     <h1>Deliveries</h1>
                     <p class="admin-lede">
                         Every webhook delivery attempt, newest first. A failed attempt and its retry are two rows;
@@ -201,8 +201,8 @@ export class PaySignalDeliveriesPage extends LitElement
         const isLink = this._formKind === 'link';
 
         return html`
-            <div class="rl-stack rl-gap-s">
-                <form class="admin-filter rl-cluster rl-gap-s" @submit=${this._onSubmit}>
+            <div class="rl-column rl-gap-s">
+                <form class="admin-filter rl-row rl-gap-s" @submit=${this._onSubmit}>
                     <select aria-label="Filter by" .value=${this._formKind} @change=${this._onKindChange}>
                         ${FILTER_KINDS.map(k => html`
                             <option value=${k.kind} ?selected=${k.kind === this._formKind}>${k.label}</option>
@@ -246,7 +246,7 @@ export class PaySignalDeliveriesPage extends LitElement
                 return html`<p>Loading…</p>`;
             case 'log-off':
                 return html`
-                    <div class="admin-notice rl-stack rl-gap-s">
+                    <div class="admin-notice rl-column rl-gap-s">
                         <strong>The delivery log is off.</strong>
                         <span>
                             Deliveries are listed once the app names a store for them in <code>AddAdmin</code>,
@@ -268,7 +268,7 @@ export class PaySignalDeliveriesPage extends LitElement
     private _table(): TemplateResult
     {
         return html`
-            <div class="rl-stack rl-gap-l">
+            <div class="rl-column rl-gap-l">
                 <div class="admin-table-wrap">
                     <table class="admin-table">
                         <thead>
@@ -286,7 +286,7 @@ export class PaySignalDeliveriesPage extends LitElement
                         </tbody>
                     </table>
                 </div>
-                <div class="admin-pagination rl-cluster rl-gap-s">
+                <div class="admin-pagination rl-row rl-gap-s">
                     <button type="button" ?disabled=${this._pageIndex === 0} @click=${this._previousPage}>Previous</button>
                     <button type="button" ?disabled=${this._next === null} @click=${this._nextPage}>Next</button>
                 </div>
@@ -333,7 +333,7 @@ export class PaySignalDeliveriesPage extends LitElement
             return html`<span class="admin-danger">${rejectionLabel(entry.rejection)}</span>`;
 
         return html`
-            <div class="rl-stack">
+            <div class="rl-column">
                 <span>${entry.eventType ?? '—'}</span>
                 ${when(entry.eventId, id => html`<span class="admin-mono admin-muted">${id}</span>`)}
             </div>
@@ -355,7 +355,7 @@ export class PaySignalDeliveriesPage extends LitElement
         if (links.length === 0) return html`<span class="admin-muted">—</span>`;
 
         return html`
-            <div class="rl-cluster rl-gap-xs">
+            <div class="rl-row rl-gap-xs">
                 ${links.map(link => html`
                     <button type="button" class="admin-chip" title="Show every delivery for ${link.type} ${link.id}"
                         @click=${(e: Event) => this._filterByLink(e, link)}>
@@ -385,7 +385,7 @@ export class PaySignalDeliveriesPage extends LitElement
         const refs = entry.refs;
 
         return html`
-            <dl class="admin-detail rl-stack rl-gap-s">
+            <dl class="admin-detail rl-column rl-gap-s">
                 ${this._field('Provider', html`${entry.provider}`)}
                 ${when(entry.eventId, id => this._field('Event', html`
                     ${this._idButton('event', id)}
@@ -402,7 +402,7 @@ export class PaySignalDeliveriesPage extends LitElement
                 ${when(entry.rejection, rejection => this._field('Rejected', html`<span class="admin-danger">${rejectionLabel(rejection)}</span>`))}
                 ${when(entry.detail, detail => this._field('Detail', html`${detail}`))}
                 ${when(entry.handlers.length > 0, () => this._field('Handlers', html`
-                    <ul class="admin-detail__list rl-stack rl-gap-xs">
+                    <ul class="admin-detail__list rl-column rl-gap-xs">
                         ${entry.handlers.map(h => html`
                             <li>
                                 <span class="admin-mono">${h.handler}</span>
@@ -414,9 +414,9 @@ export class PaySignalDeliveriesPage extends LitElement
                     </ul>
                 `))}
                 ${when(entry.links.length > 0, () => this._field('Linked', html`
-                    <ul class="admin-detail__list rl-stack rl-gap-xs">
+                    <ul class="admin-detail__list rl-column rl-gap-xs">
                         ${entry.links.map(link => html`
-                            <li class="rl-cluster rl-gap-s">
+                            <li class="rl-row rl-gap-s">
                                 <button type="button" class="admin-chip" @click=${(e: Event) => this._filterByLink(e, link)}>
                                     ${link.type} <span class="admin-mono">${link.id}</span>
                                 </button>
@@ -435,9 +435,9 @@ export class PaySignalDeliveriesPage extends LitElement
     private _field(label: string, value: TemplateResult): TemplateResult
     {
         return html`
-            <div class="rl-flank rl-gap-m">
+            <div class="rl-row rl-gap-m">
                 <dt class="admin-detail__label">${label}</dt>
-                <dd>${value}</dd>
+                <dd class="rl-width-fill">${value}</dd>
             </div>
         `;
     }

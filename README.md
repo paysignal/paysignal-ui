@@ -94,7 +94,7 @@ npm run build          # dist/esm and dist/browser/paysignal-ui.js
 ## Contract
 
 The two endpoints the components call, their request and response shapes, and the URL the checkout page is
-opened with are specified in `openapi.yaml` in `paysignal/paysignal-spec`. `src/api.ts` mirrors the
+opened with are specified in `spec/openapi.yaml` in `paysignal/paysignal`. `src/api.ts` mirrors the
 response shapes by hand; nothing checks the two against each other yet.
 
 ## License

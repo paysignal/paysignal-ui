@@ -1,5 +1,9 @@
 // Fetch state shared by the shell and every page: one token in memory, not one per component.
 
+/** Sent on every call that changes something. The server refuses such a call without it: a page on another
+ *  origin cannot send it without the app's CORS permission, so a forged cross-site post never carries it. */
+export const ADMIN_HEADER = 'X-PaySignal-Admin';
+
 export type JsonResult<T> =
     | { ok: true; data: T }
     | { ok: false; status: number };
@@ -60,12 +64,12 @@ class AdminApi
         return this._fetchJson(() => fetch(`${this._root}/api/${path}`, { headers: this._authHeaders() }));
     }
 
-    /** A POST with a JSON body, the same token handling as {@link getJson}. */
+    /** A POST with a JSON body, the same token handling as {@link getJson}, and the admin header. */
     async postJson<T>(path: string, body: unknown): Promise<JsonResult<T>>
     {
         return this._fetchJson(() => fetch(`${this._root}/api/${path}`, {
             method: 'POST',
-            headers: { ...this._authHeaders(), 'Content-Type': 'application/json' },
+            headers: { ...this._authHeaders(), 'Content-Type': 'application/json', [ADMIN_HEADER]: '1' },
             body: JSON.stringify(body),
         }));
     }

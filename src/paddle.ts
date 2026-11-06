@@ -18,6 +18,21 @@ declare global
     }
 }
 
+export type PaddleEnvironment = 'sandbox' | 'live';
+
+/**
+ * The environment a client-side token belongs to. Paddle starts every one with `test_` (sandbox)
+ * or `live_`, and Paddle.js refuses a token from the other environment, so the token decides.
+ *
+ * @returns undefined for a token with neither prefix, such as a placeholder left unreplaced.
+ */
+export function tokenEnvironment(clientToken: string): PaddleEnvironment | undefined
+{
+    if (clientToken.startsWith('test_')) return 'sandbox';
+    if (clientToken.startsWith('live_')) return 'live';
+    return undefined;
+}
+
 export interface PaddleCheckoutOptions
 {
     /** Paddle's client-side token. Public by design; it only lets the page open checkouts. */
@@ -83,12 +98,19 @@ export function loadPaddle(): Promise<PaddleGlobal>
     return loading;
 }
 
+/** An overlay opened by `openPaddleCheckout`. */
+export interface PaddleCheckout
+{
+    /** Opens the overlay again for the same transaction, after the buyer closed it. */
+    reopen(): void;
+}
+
 /** Opens the Paddle overlay for a transaction and reports how the buyer leaves it. */
 export function openPaddleCheckout(
     paddle: PaddleGlobal,
     options: PaddleCheckoutOptions,
     hooks: PaddleCheckoutHooks,
-): void
+): PaddleCheckout
 {
     if (options.sandbox) paddle.Environment.set('sandbox');
 
@@ -110,15 +132,19 @@ export function openPaddleCheckout(
                 return;
             }
 
-            // Backing out returns to wherever the buyer came from. After a completed payment the
-            // return above owns the navigation, and going back would undo it.
+            // Closing without paying is the page's to handle. After a completed payment the return
+            // above owns the navigation, and anything the page did on the close would undo it.
             if (event.name === 'checkout.closed' && !completed) hooks.onDismissed();
         },
     });
 
-    paddle.Checkout.open(
+    // Initialize runs once per page; the overlay can be opened as often as the buyer closes it.
+    const open = (): void => paddle.Checkout.open(
         options.returnUrl
             ? { transactionId: options.transactionId, settings: { successUrl: options.returnUrl } }
             : { transactionId: options.transactionId },
     );
+    open();
+
+    return { reopen: open };
 }

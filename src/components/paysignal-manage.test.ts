@@ -48,6 +48,23 @@ function alertText(el: HTMLElement): string | undefined
     return el.querySelector('[role="alert"]')?.textContent?.trim();
 }
 
+/** Stands in for AbortSignal.timeout, so the request's time limit can pass at once. */
+function controlTime(): { elapse(): void; restore(): void }
+{
+    const real = AbortSignal.timeout;
+    const deadlines: AbortController[] = [];
+    AbortSignal.timeout = () =>
+    {
+        const deadline = new AbortController();
+        deadlines.push(deadline);
+        return deadline.signal;
+    };
+    return {
+        elapse: () => deadlines.forEach((deadline) => deadline.abort(new DOMException('signal timed out', 'TimeoutError'))),
+        restore: () => { AbortSignal.timeout = real; },
+    };
+}
+
 describe('<paysignal-manage>', () =>
 {
     afterEach(() =>
@@ -149,6 +166,33 @@ describe('<paysignal-manage>', () =>
         expect(tab.navigatedTo).to.have.length(0);
         expect(errors[0].detail.error.status).to.equal(403);
         expect(el.querySelector('button')!.disabled).to.equal(false);
+    });
+
+    it('closes the tab and says so when the app never answers', async () =>
+    {
+        const time = controlTime();
+        try
+        {
+            const tab = makeTab();
+            stubOpen(tab);
+            const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/x"></paysignal-manage>`);
+            el.fetcher = (() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
+            const errors: CustomEvent[] = [];
+            el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
+
+            el.querySelector('button')!.click();
+            time.elapse();
+            await waitUntil(() => alertText(el), 'no alert was shown');
+
+            expect(alertText(el)).to.equal('Could not open billing. Try again.');
+            expect(tab.closed).to.equal(true);
+            expect(errors[0].detail.error.message).to.equal('/x did not answer within 20 seconds.');
+            expect(el.querySelector('button')!.disabled).to.equal(false);
+        }
+        finally
+        {
+            time.restore();
+        }
     });
 
     it('closes the tab rather than open a portal that is not https', async () =>

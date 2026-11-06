@@ -43,6 +43,23 @@ function alertText(el: HTMLElement): string | undefined
     return el.querySelector('[role="alert"]')?.textContent?.trim();
 }
 
+/** Stands in for AbortSignal.timeout, so the request's time limit can pass at once. */
+function controlTime(): { elapse(): void; restore(): void }
+{
+    const real = AbortSignal.timeout;
+    const deadlines: AbortController[] = [];
+    AbortSignal.timeout = () =>
+    {
+        const deadline = new AbortController();
+        deadlines.push(deadline);
+        return deadline.signal;
+    };
+    return {
+        elapse: () => deadlines.forEach((deadline) => deadline.abort(new DOMException('signal timed out', 'TimeoutError'))),
+        restore: () => { AbortSignal.timeout = real; },
+    };
+}
+
 // ── button mode ───────────────────────────────────────────────────────────────
 
 describe('<paysignal-checkout> in button mode', () =>
@@ -183,6 +200,92 @@ describe('<paysignal-checkout> in button mode', () =>
 
         expect(errors).to.have.length(1);
     });
+
+    it('gives up on an endpoint that never answers, and lets the buyer try again', async () =>
+    {
+        const time = controlTime();
+        try
+        {
+            const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
+            el.fetcher = (() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
+            const errors: CustomEvent[] = [];
+            el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
+
+            button(el).click();
+            await elementUpdated(el);
+            expect(button(el).disabled).to.equal(true);
+
+            time.elapse();
+            await waitUntil(() => alertText(el), 'no alert was shown');
+
+            expect(alertText(el)).to.equal('Could not start checkout. Try again.');
+            expect(errors[0].detail.error.message).to.equal('/x did not answer within 20 seconds.');
+            expect(button(el).disabled).to.equal(false);
+        }
+        finally
+        {
+            time.restore();
+        }
+    });
+});
+
+// ── choosing the mode ─────────────────────────────────────────────────────────
+
+describe('<paysignal-checkout> choosing its mode', () =>
+{
+    afterEach(() =>
+    {
+        delete window.Paddle;
+        history.replaceState(null, '', ORIGINAL_URL);
+    });
+
+    it('renders nothing while it has neither a plan nor a client token', async () =>
+    {
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout endpoint="/x"></paysignal-checkout>`);
+        await aTimeout(0);
+
+        expect(el.textContent?.trim()).to.equal('');
+    });
+
+    it('becomes a button with no error when the plan is set after the first render', async () =>
+    {
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout endpoint="/x"></paysignal-checkout>`);
+        await aTimeout(0);
+
+        el.plan = 'pro';
+        await elementUpdated(el);
+        await aTimeout(0);
+
+        expect(button(el).textContent?.trim()).to.equal('Buy');
+        expect(alertText(el)).to.equal(undefined);
+    });
+
+    it('drops what page mode said when it becomes a button', async () =>
+    {
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="" endpoint="/x"></paysignal-checkout>`);
+        await waitUntil(() => el.textContent?.includes('Invalid checkout link.'), 'the page never said the link was invalid');
+
+        el.plan = 'pro';
+        await elementUpdated(el);
+
+        expect(button(el).textContent?.trim()).to.equal('Buy');
+        expect(alertText(el)).to.equal(undefined);
+        expect(el.textContent).not.to.contain('Invalid checkout link.');
+    });
+
+    it('starts the checkout page when the client token is set after the first render', async () =>
+    {
+        const paddle = installFakePaddle();
+        setQuery({ txn_id: 'txn_1' });
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout></paysignal-checkout>`);
+        await aTimeout(0);
+        expect(paddle.opened).to.have.length(0);
+
+        el.clientToken = 'live_tok';
+        await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
+
+        expect(paddle.opened[0].transactionId).to.equal('txn_1');
+    });
 });
 
 // ── page mode ─────────────────────────────────────────────────────────────────
@@ -218,11 +321,39 @@ function installFakePaddle(): FakePaddle
     return fake;
 }
 
+/**
+ * Gives the history this many entries, and counts the times the component goes back rather than
+ * letting it: the test page must stay put. The Navigation API says there is nothing to go back to,
+ * as it does when the page before is on another origin, the usual way a buyer arrives.
+ */
+function stubHistory(length: number): { backs: number }
+{
+    const seen = { backs: 0 };
+    Object.defineProperty(navigationApi(), 'canGoBack', { value: false, configurable: true });
+    Object.defineProperty(history, 'length', { value: length, configurable: true });
+    Object.defineProperty(history, 'back', { value: () => { seen.backs++; }, configurable: true });
+    return seen;
+}
+
+function restoreHistory(): void
+{
+    // Both were set on the instances, so deleting them brings back the browser's own.
+    delete (navigationApi() as { canGoBack?: boolean }).canGoBack;
+    delete (history as { length?: number }).length;
+    delete (history as { back?: () => void }).back;
+}
+
+function navigationApi(): object
+{
+    return (window as unknown as { navigation: object }).navigation;
+}
+
 describe('<paysignal-checkout> in page mode', () =>
 {
     afterEach(() =>
     {
         delete window.Paddle;
+        restoreHistory();
         history.replaceState(null, '', ORIGINAL_URL);
     });
 
@@ -230,16 +361,16 @@ describe('<paysignal-checkout> in page mode', () =>
     {
         installFakePaddle();
 
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="tok"></paysignal-checkout>`);
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
         await waitUntil(() => el.textContent?.includes('Invalid checkout link.'), 'the page never said the link was invalid');
     });
 
-    it('says the link is invalid when the page has no client token', async () =>
+    it('says the link is invalid when the client token is empty', async () =>
     {
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1' });
 
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout></paysignal-checkout>`);
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token=""></paysignal-checkout>`);
         await waitUntil(() => el.textContent?.includes('Invalid checkout link.'), 'the page never said the link was invalid');
 
         expect(paddle.opened).to.have.length(0);
@@ -262,24 +393,54 @@ describe('<paysignal-checkout> in page mode', () =>
         const paddle = installFakePaddle();
         setQuery({ _ptxn: 'txn_9' });
 
-        await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="tok"></paysignal-checkout>`);
+        await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
         await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
 
         expect(paddle.opened[0].transactionId).to.equal('txn_9');
     });
 
-    for (const [attribute, sandbox] of [['sandbox="true"', true], ['sandbox', true], ['sandbox="false"', false], ['', false]] as const)
+    for (const [token, attribute, sandbox] of [
+        ['test_tok', '', true],
+        ['live_tok', '', false],
+        ['test_tok', 'sandbox="true"', true],
+        ['test_tok', 'sandbox', true],
+        ['live_tok', 'sandbox="false"', false],
+    ] as const)
     {
-        it(`${sandbox ? 'uses' : 'does not use'} the sandbox for ${attribute ? attribute : 'no sandbox attribute'}`, async () =>
+        it(`${sandbox ? 'uses' : 'does not use'} the sandbox for a ${token} token and ${attribute ? attribute : 'no sandbox attribute'}`, async () =>
         {
             const paddle = installFakePaddle();
             setQuery({ txn_id: 'txn_1' });
             const container = await fixture<HTMLDivElement>(html`<div></div>`);
-            container.innerHTML = `<paysignal-checkout client-token="tok" ${attribute}></paysignal-checkout>`;
+            container.innerHTML = `<paysignal-checkout client-token="${token}" ${attribute}></paysignal-checkout>`;
 
             await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
 
             expect(paddle.environment).to.deep.equal(sandbox ? ['sandbox'] : []);
+        });
+    }
+
+    for (const [token, attribute, reason] of [
+        ['test_tok', 'sandbox="false"', 'The client token is a sandbox token, but sandbox is false.'],
+        ['live_tok', 'sandbox="true"', 'The client token is a live token, but sandbox is true.'],
+        ['live_tok', 'sandbox', 'The client token is a live token, but sandbox is true.'],
+        ['__PADDLE_CLIENT_TOKEN__', '', 'The client token starts with neither test_ nor live_.'],
+    ] as const)
+    {
+        it(`refuses a ${token} token with ${attribute ? attribute : 'no sandbox attribute'} as an invalid link`, async () =>
+        {
+            const paddle = installFakePaddle();
+            setQuery({ txn_id: 'txn_1' });
+            const container = await fixture<HTMLDivElement>(html`<div></div>`);
+            const errors: CustomEvent[] = [];
+            container.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
+            container.innerHTML = `<paysignal-checkout client-token="${token}" ${attribute}></paysignal-checkout>`;
+
+            await waitUntil(() => container.textContent?.includes('Invalid checkout link.'), 'the page never said the link was invalid');
+
+            expect(paddle.initialised).to.have.length(0);
+            expect(paddle.opened).to.have.length(0);
+            expect(errors.map((event) => event.detail.error.message)).to.deep.equal([reason]);
         });
     }
 
@@ -288,7 +449,7 @@ describe('<paysignal-checkout> in page mode', () =>
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1', product: 'lpdf' });
         const el = await fixture<PaySignalCheckout>(html`
-            <paysignal-checkout client-token="tok" return-url="https://my.example.dev/{product}/activate"></paysignal-checkout>
+            <paysignal-checkout client-token="live_tok" return-url="https://my.example.dev/{product}/activate"></paysignal-checkout>
         `);
         const navigations = captureNavigation(el);
         await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
@@ -304,7 +465,7 @@ describe('<paysignal-checkout> in page mode', () =>
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1', product: '../evil' });
         const el = await fixture<PaySignalCheckout>(html`
-            <paysignal-checkout client-token="tok" return-url="https://my.example.dev/{product}/activate"></paysignal-checkout>
+            <paysignal-checkout client-token="live_tok" return-url="https://my.example.dev/{product}/activate"></paysignal-checkout>
         `);
         const navigations = captureNavigation(el);
         await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
@@ -322,7 +483,7 @@ describe('<paysignal-checkout> in page mode', () =>
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1' });
         const el = await fixture<PaySignalCheckout>(html`
-            <paysignal-checkout client-token="tok" complete-message="Thanks! Open the portal."></paysignal-checkout>
+            <paysignal-checkout client-token="live_tok" complete-message="Thanks! Open the portal."></paysignal-checkout>
         `);
         await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
 
@@ -332,11 +493,12 @@ describe('<paysignal-checkout> in page mode', () =>
         expect(el.textContent).to.contain('Thanks! Open the portal.');
     });
 
-    it('raises a dismissed event when the buyer closes the overlay without paying', async () =>
+    it('raises a dismissed event when the buyer closes the overlay without paying, and cancelling it stops the going back', async () =>
     {
+        const seen = stubHistory(3);
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1' });
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="tok"></paysignal-checkout>`);
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
         let dismissed = 0;
         el.addEventListener('paysignal-dismissed', (event) =>
         {
@@ -348,13 +510,53 @@ describe('<paysignal-checkout> in page mode', () =>
         paddle.emit({ name: 'checkout.closed' });
 
         expect(dismissed).to.equal(1);
+        expect(seen.backs).to.equal(0);
+    });
+
+    it('goes back when the buyer closes the overlay and there is a page to go back to, from another origin too', async () =>
+    {
+        const seen = stubHistory(3);
+        const paddle = installFakePaddle();
+        setQuery({ txn_id: 'txn_1' });
+        await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
+        await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
+
+        paddle.emit({ name: 'checkout.closed' });
+
+        expect(seen.backs).to.equal(1);
+    });
+
+    it('says the checkout is closed, with a button that reopens it, when there is no page to go back to', async () =>
+    {
+        const seen = stubHistory(1);
+        const paddle = installFakePaddle();
+        setQuery({ txn_id: 'txn_1' });
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
+        await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
+
+        paddle.emit({ name: 'checkout.closed' });
+        await waitUntil(() => el.querySelector('button'), 'no reopen button was shown');
+
+        expect(seen.backs).to.equal(0);
+        expect(el.querySelector('[role="status"]')?.textContent?.trim()).to.equal('Checkout closed.');
+        expect(button(el).textContent?.trim()).to.equal('Reopen checkout');
+        await waitUntil(() => document.activeElement === button(el), 'the reopen button never got the focus');
+
+        button(el).click();
+        await elementUpdated(el);
+
+        expect(paddle.initialised).to.have.length(1);
+        expect(paddle.opened).to.have.length(2);
+        expect(paddle.opened[1].transactionId).to.equal('txn_1');
+        expect(el.querySelector('button')).to.equal(null);
+        expect(el.textContent).to.contain('Starting checkout…');
     });
 
     it('does not raise a dismissed event for the close that follows a payment', async () =>
     {
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1' });
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="tok"></paysignal-checkout>`);
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
         let dismissed = 0;
         el.addEventListener('paysignal-dismissed', (event) =>
         {

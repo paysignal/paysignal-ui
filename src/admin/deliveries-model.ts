@@ -115,8 +115,10 @@ export function lagText(occurredAt: string, receivedAt: string): string
     return `${Math.floor(hours / 24)} d`;
 }
 
+/** The reader's own local time, with its zone named, so it can be set beside Pulse's UTC days or a
+ *  colleague's screen in another zone. */
 export function formatTime(iso: string): string
 {
     const date = new Date(iso);
-    return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(undefined, { timeZoneName: 'short' });
 }

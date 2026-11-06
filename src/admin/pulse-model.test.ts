@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayDetail, dayLabel, durationText, sinceText, type PulseDay } from './pulse-model.js';
+import { dayDetail, dayLabel, durationText, lagSummary, type PulseDay, sinceText } from './pulse-model.js';
 
 describe('dayLabel', () =>
 {
@@ -53,13 +53,21 @@ describe('dayDetail', () =>
     {
         const day: PulseDay = { date: '2026-09-28', total: 3, byOutcome: { accepted: 2, ignored: 1 }, bySignal: {} };
 
-        expect(dayDetail(day)).toBe('2026-09-28: 3 — 2 accepted, 1 ignored');
+        expect(dayDetail(day)).toBe('2026-09-28 UTC: 3 — 2 accepted, 1 ignored');
     });
 
     it('says so when there were none', () =>
     {
         const day: PulseDay = { date: '2026-09-28', total: 0, byOutcome: {}, bySignal: {} };
 
-        expect(dayDetail(day)).toBe('2026-09-28: no deliveries');
+        expect(dayDetail(day)).toBe('2026-09-28 UTC: no deliveries');
+    });
+});
+
+describe('lagSummary', () =>
+{
+    it('gives the median and the 95th percentile, never a maximum', () =>
+    {
+        expect(lagSummary({ count: 20, medianSeconds: 4, p95Seconds: 130 })).toBe('4 s typically, 95% within 2 min');
     });
 });

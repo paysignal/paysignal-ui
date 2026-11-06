@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { adminApi } from './admin-api.js';
-import { dayDetail, dayLabel, durationText, sinceText, type PulseDay, type PulseReport } from './pulse-model.js';
+import { dayDetail, dayLabel, lagSummary, sinceText, type PulseDay, type PulseReport } from './pulse-model.js';
 
 type LoadState =
     | { kind: 'loading' }
@@ -95,13 +95,14 @@ export class PaySignalPulsePage extends LitElement
                         <div class="rl-row rl-gap-m">
                             <dt class="admin-detail__label">Arrival lag</dt>
                             <dd class="rl-width-fill">
-                                ${durationText(report.lag.averageSeconds)} on average, up to ${durationText(report.lag.maxSeconds)}
-                                <span class="admin-muted"> · ${report.lag.count} deliveries carried a time to compare</span>
+                                ${lagSummary(report.lag)}
+                                <span class="admin-muted"> · over ${report.lag.count} ${report.lag.count === 1 ? 'event' : 'events'}, each by its first attempt</span>
                             </dd>
                         </div>
                     ` : nothing}
                 </dl>
                 ${this._chart(report.days)}
+                <p class="admin-muted">Days run midnight to midnight UTC.</p>
                 ${report.truncated ? html`
                     <p class="admin-muted">The log held more than this page reads in one pass; the counts above are a lower bound.</p>
                 ` : nothing}
@@ -114,7 +115,7 @@ export class PaySignalPulsePage extends LitElement
         const max = Math.max(1, ...days.map(d => d.total));
 
         return html`
-            <div class="admin-pulse-chart rl-nowrap-scroll rl-gap-xs rl-align-end" role="img" aria-label="Deliveries per day">
+            <div class="admin-pulse-chart rl-nowrap-scroll rl-gap-xs rl-align-end" role="img" aria-label="Deliveries per UTC day">
                 ${days.map(day => html`
                     <div class="admin-pulse-col rl-column rl-gap-xs rl-align-center" title=${dayDetail(day)}>
                         <span class="admin-pulse-col__count admin-muted">${day.total || ''}</span>

@@ -33,6 +33,17 @@ describe('reconciliationSummary', () =>
         expect(reconciliationSummary(report([finding('ok')], [flag()]))).toEqual({ text: '1 mismatch', status: 'problem' });
     });
 
+    it('is incomplete, not all clear, when a warning says part of the window was not compared', () =>
+    {
+        expect(reconciliationSummary(report([finding('ok'), finding('warning')]))).toEqual({ text: 'Incomplete', status: 'warning' });
+    });
+
+    it('still counts the flags when incomplete, and says so', () =>
+    {
+        expect(reconciliationSummary(report([finding('ok'), finding('warning')], [flag()])))
+            .toEqual({ text: '1 mismatch, incomplete', status: 'problem' });
+    });
+
     it('a problem finding means the check could not run, whatever the flags say', () =>
     {
         expect(reconciliationSummary(report([finding('problem')]))).toEqual({ text: 'Could not run', status: 'problem' });

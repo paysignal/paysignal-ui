@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expect, fixture, html } from '@open-wc/testing';
 import { adminApi, type JsonResult } from './admin-api.js';
 import type { DeliveriesResponse, DeliveryEntry } from './deliveries-model.js';
 import './deliveries-page.js';
+import type { PaySignalDeliveriesPage } from './deliveries-page.js';
 
-// The page under jsdom, with the API replaced by answers the test releases in the order it chooses.
+// The page in a real browser, with the API replaced by answers the test releases in the order it chooses.
+
+type Answer = (result: JsonResult<DeliveriesResponse>) => void;
 
 const entry = (eventId: string): DeliveryEntry => ({
     id: `entry-${eventId}`,
@@ -23,23 +26,18 @@ const entry = (eventId: string): DeliveryEntry => ({
 
 const answer = (eventId: string): JsonResult<DeliveriesResponse> => ({ ok: true, data: { entries: [entry(eventId)], next: null } });
 
-let pending: Map<string, (result: JsonResult<DeliveriesResponse>) => void>;
+const realGetJson = adminApi.getJson;
+const startingAddress = location.href;
+let pending: Map<string, Answer>;
 
-beforeEach(() =>
+function release(path: string, result: JsonResult<DeliveriesResponse>): void
 {
-    pending = new Map();
-    vi.spyOn(adminApi, 'getJson').mockImplementation(path =>
-        new Promise(resolve => pending.set(path, resolve as (result: JsonResult<DeliveriesResponse>) => void)) as never);
-    history.replaceState({}, '', '/deliveries');
-});
+    const resolve = pending.get(path);
+    if (!resolve) throw new Error(`The page never asked for ${path}; it asked for ${[...pending.keys()].join(', ')}.`);
+    resolve(result);
+}
 
-afterEach(() =>
-{
-    document.body.replaceChildren();
-    vi.restoreAllMocks();
-});
-
-async function settle(page: HTMLElement & { updateComplete: Promise<boolean> }): Promise<void>
+async function settle(page: PaySignalDeliveriesPage): Promise<void>
 {
     await new Promise(resolve => setTimeout(resolve, 0));
     await page.updateComplete;
@@ -51,42 +49,53 @@ function moveTo(search: string): void
     window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-describe('the Deliveries page', () =>
+describe('paysignal-deliveries-page', () =>
 {
+    beforeEach(() =>
+    {
+        pending = new Map();
+        adminApi.getJson = (<T>(path: string) =>
+            new Promise<JsonResult<T>>(resolve => pending.set(path, resolve as unknown as Answer))) as typeof adminApi.getJson;
+        history.replaceState({}, '', '/deliveries');
+    });
+
+    afterEach(() =>
+    {
+        adminApi.getJson = realGetJson;
+        history.replaceState({}, '', startingAddress);
+    });
+
     it('shows only the latest answer when an earlier one arrives last', async () =>
     {
-        const page = document.createElement('paysignal-deliveries-page');
-        document.body.append(page);
+        const page = await fixture<PaySignalDeliveriesPage>(html`<paysignal-deliveries-page></paysignal-deliveries-page>`);
         moveTo('?subscription=sub_b');
 
         // Filter B's answer comes first, then the slower one for the unfiltered list asked for before it.
-        pending.get('deliveries?subscription=sub_b')!(answer('evt_for_b'));
+        release('deliveries?subscription=sub_b', answer('evt_for_b'));
         await settle(page);
-        pending.get('deliveries')!(answer('evt_before_the_filter'));
+        release('deliveries', answer('evt_before_the_filter'));
         await settle(page);
 
-        expect(page.textContent).toContain('evt_for_b');
-        expect(page.textContent).not.toContain('evt_before_the_filter');
-        expect(page.textContent).toContain('Showing deliveries for subscription sub_b');
+        expect(page.textContent).to.contain('evt_for_b');
+        expect(page.textContent).not.to.contain('evt_before_the_filter');
+        expect(page.textContent).to.contain('Showing deliveries for subscription sub_b');
     });
 
     it('drops an answer that arrives after the page was left', async () =>
     {
-        const page = document.createElement('paysignal-deliveries-page');
-        document.body.append(page);
+        const page = await fixture<PaySignalDeliveriesPage>(html`<paysignal-deliveries-page></paysignal-deliveries-page>`);
         page.remove();
 
-        pending.get('deliveries')!(answer('evt_late'));
+        release('deliveries', answer('evt_late'));
         await settle(page);
 
-        expect(page.textContent).not.toContain('evt_late');
+        expect(page.textContent).not.to.contain('evt_late');
     });
 
     it('filters an id from a row under that row\'s provider', async () =>
     {
-        const page = document.createElement('paysignal-deliveries-page');
-        document.body.append(page);
-        pending.get('deliveries')!(answer('evt_1'));
+        const page = await fixture<PaySignalDeliveriesPage>(html`<paysignal-deliveries-page></paysignal-deliveries-page>`);
+        release('deliveries', answer('evt_1'));
         await settle(page);
 
         page.querySelector<HTMLElement>('tr.admin-table__row')!.click();
@@ -94,7 +103,7 @@ describe('the Deliveries page', () =>
         page.querySelector<HTMLButtonElement>('button.admin-idlink')!.click();
         await settle(page);
 
-        expect(new URLSearchParams(location.search).get('provider')).toBe('paddle');
-        expect(pending.has('deliveries?event=evt_1&provider=paddle')).toBe(true);
+        expect(new URLSearchParams(location.search).get('provider')).to.equal('paddle');
+        expect(pending.has('deliveries?event=evt_1&provider=paddle')).to.equal(true);
     });
 });

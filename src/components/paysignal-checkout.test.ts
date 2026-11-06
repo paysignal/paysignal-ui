@@ -86,7 +86,7 @@ describe('<paysignal-checkout> in button mode', () =>
         el.fetcher = (async (url: string, init: RequestInit) =>
         {
             posted = { url, body: JSON.parse(init.body as string) };
-            return new Response(JSON.stringify({ txn_id: 'txn_1' }));
+            return new Response(JSON.stringify({ transactionId: 'txn_1' }));
         }) as unknown as typeof fetch;
         el.checkoutUrl = 'https://checkout.example.dev/';
         captureNavigation(el);
@@ -105,7 +105,7 @@ describe('<paysignal-checkout> in button mode', () =>
         el.fetcher = (async (_url: string, init: RequestInit) =>
         {
             sent = JSON.parse(init.body as string);
-            return new Response(JSON.stringify({ txn_id: 'txn_1', checkout_url: 'https://pay.example/1' }));
+            return new Response(JSON.stringify({ transactionId: 'txn_1', checkoutUrl: 'https://pay.example/1' }));
         }) as unknown as typeof fetch;
         captureNavigation(el);
 
@@ -120,7 +120,7 @@ describe('<paysignal-checkout> in button mode', () =>
         const el = await fixture<PaySignalCheckout>(html`
             <paysignal-checkout plan="pro" endpoint="/x" checkout-url="https://checkout.example.dev/" product="lpdf"></paysignal-checkout>
         `);
-        el.fetcher = jsonFetcher({ txn_id: 'txn_1' });
+        el.fetcher = jsonFetcher({ transactionId: 'txn_1' });
         const navigations = captureNavigation(el);
 
         button(el).click();
@@ -129,10 +129,29 @@ describe('<paysignal-checkout> in button mode', () =>
         expect(navigations).to.deep.equal([{ url: 'https://checkout.example.dev/?txn_id=txn_1&product=lpdf', replace: false }]);
     });
 
+    it('works with an endpoint that answers with the backend SDK\'s checkout session as it is', async () =>
+    {
+        // The spec's CheckoutSession, exactly as paysignal-dotnet serialises its CheckoutSession for Paddle.
+        const sdkAnswer = '{"transactionId":"txn_01m6pwkxz4hv5a873wdsdb5j3n","checkoutUrl":null}';
+        const el = await fixture<PaySignalCheckout>(html`
+            <paysignal-checkout plan="pro" endpoint="/x" checkout-url="https://checkout.example.dev/"></paysignal-checkout>
+        `);
+        el.fetcher = (async () => new Response(sdkAnswer, { headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
+        const navigations = captureNavigation(el);
+
+        button(el).click();
+        await waitUntil(() => navigations.length, 'the component never navigated');
+
+        expect(alertText(el)).to.equal(undefined);
+        expect(navigations).to.deep.equal([
+            { url: 'https://checkout.example.dev/?txn_id=txn_01m6pwkxz4hv5a873wdsdb5j3n', replace: false },
+        ]);
+    });
+
     it('sends the buyer to the providers own page when there is no checkout page', async () =>
     {
         const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-        el.fetcher = jsonFetcher({ txn_id: 'cs_1', checkout_url: 'https://pay.stripe.example/c/cs_1' });
+        el.fetcher = jsonFetcher({ transactionId: 'cs_1', checkoutUrl: 'https://pay.stripe.example/c/cs_1' });
         const navigations = captureNavigation(el);
 
         button(el).click();
@@ -147,7 +166,7 @@ describe('<paysignal-checkout> in button mode', () =>
         let release!: () => void;
         el.fetcher = (() => new Promise<Response>((resolve) =>
         {
-            release = () => resolve(new Response(JSON.stringify({ txn_id: 't', checkout_url: 'https://pay.example/t' })));
+            release = () => resolve(new Response(JSON.stringify({ transactionId: 't', checkoutUrl: 'https://pay.example/t' })));
         })) as unknown as typeof fetch;
         captureNavigation(el);
 
@@ -180,7 +199,7 @@ describe('<paysignal-checkout> in button mode', () =>
     it('raises an error event when there is nowhere to send the buyer', async () =>
     {
         const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-        el.fetcher = jsonFetcher({ txn_id: 'txn_1', checkout_url: null });
+        el.fetcher = jsonFetcher({ transactionId: 'txn_1', checkoutUrl: null });
         const navigations = captureNavigation(el);
 
         button(el).click();

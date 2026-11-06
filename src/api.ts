@@ -13,14 +13,17 @@ export const REQUEST_TIMEOUT_MS = 20_000;
  */
 export type Fetcher = typeof fetch;
 
-/** What the app's checkout endpoint answers with. */
+/**
+ * What the app's checkout endpoint answers with: what a PaySignal backend SDK's create-checkout returns,
+ * as it serialises it (`CheckoutSession` in the spec).
+ */
 export interface CheckoutSession
 {
     /** The provider's transaction (Paddle) or session (Stripe) id. */
-    txn_id: string;
+    transactionId: string;
 
     /** Where to send the buyer, for providers that host their own page. Absent or null for Paddle. */
-    checkout_url?: string | null;
+    checkoutUrl?: string | null;
 }
 
 /** What the app's billing endpoint answers with. */
@@ -126,12 +129,12 @@ function timedOut(endpoint: string, cause: unknown): PaySignalUiError
 
 function readCheckoutSession(answer: unknown): CheckoutSession | undefined
 {
-    if (!isRecord(answer) || typeof answer.txn_id !== 'string' || answer.txn_id === '') return undefined;
+    if (!isRecord(answer) || typeof answer.transactionId !== 'string' || answer.transactionId === '') return undefined;
 
-    const checkoutUrl = answer.checkout_url;
+    const checkoutUrl = answer.checkoutUrl;
     if (checkoutUrl !== undefined && checkoutUrl !== null && typeof checkoutUrl !== 'string') return undefined;
 
-    return { txn_id: answer.txn_id, checkout_url: checkoutUrl };
+    return { transactionId: answer.transactionId, checkoutUrl };
 }
 
 function readPortalSession(answer: unknown): PortalSession | undefined

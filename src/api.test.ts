@@ -11,7 +11,7 @@ describe('requestCheckoutSession', () =>
 {
     it('posts the body as JSON with same-origin credentials', async () =>
     {
-        const fetcher = answering({ txn_id: 'txn_1' });
+        const fetcher = answering({ transactionId: 'txn_1' });
 
         await requestCheckoutSession('/api/checkout', { plan: 'pro' }, fetcher);
 
@@ -26,16 +26,16 @@ describe('requestCheckoutSession', () =>
     it('returns the transaction and the providers page', async () =>
     {
         const session = await requestCheckoutSession(
-            '/api/checkout', { plan: 'pro' }, answering({ txn_id: 'cs_1', checkout_url: 'https://pay.example/cs_1' }));
+            '/api/checkout', { plan: 'pro' }, answering({ transactionId: 'cs_1', checkoutUrl: 'https://pay.example/cs_1' }));
 
-        expect(session).toEqual({ txn_id: 'cs_1', checkout_url: 'https://pay.example/cs_1' });
+        expect(session).toEqual({ transactionId: 'cs_1', checkoutUrl: 'https://pay.example/cs_1' });
     });
 
-    it('accepts a null checkout_url, which is what Paddle gets', async () =>
+    it('accepts a null checkoutUrl, which is what Paddle gets', async () =>
     {
-        const session = await requestCheckoutSession('/api/checkout', {}, answering({ txn_id: 'txn_1', checkout_url: null }));
+        const session = await requestCheckoutSession('/api/checkout', {}, answering({ transactionId: 'txn_1', checkoutUrl: null }));
 
-        expect(session.checkout_url).toBeNull();
+        expect(session.checkoutUrl).toBeNull();
     });
 
     it('fails with the status when the endpoint refuses', async () =>
@@ -68,9 +68,10 @@ describe('requestCheckoutSession', () =>
 
     it.each([
         [{}],
-        [{ txn_id: '' }],
-        [{ txn_id: 5 }],
-        [{ txn_id: 'txn_1', checkout_url: 5 }],
+        [{ transactionId: '' }],
+        [{ transactionId: 5 }],
+        [{ transactionId: 'txn_1', checkoutUrl: 5 }],
+        [{ txn_id: 'txn_1', checkout_url: null }],
         [null],
         [['txn_1']],
     ])('fails when the answer is %j', async (answer) =>
@@ -110,7 +111,7 @@ describe('the time limit', () =>
     it('is 20 seconds, and the fetcher gets its signal', async () =>
     {
         const time = controlTime();
-        const fetcher = answering({ txn_id: 'txn_1' });
+        const fetcher = answering({ transactionId: 'txn_1' });
 
         await requestCheckoutSession('/api/checkout', {}, fetcher);
 

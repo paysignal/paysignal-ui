@@ -102,28 +102,28 @@ describe('checkoutTarget', () =>
 {
     it('goes to the checkout page with the transaction', () =>
     {
-        const target = checkoutTarget({ txn_id: 'txn_1' }, 'https://checkout.example.dev/', undefined, BASE);
+        const target = checkoutTarget({ transactionId: 'txn_1' }, 'https://checkout.example.dev/', undefined, BASE);
 
         expect(target).toBe('https://checkout.example.dev/?txn_id=txn_1');
     });
 
     it('adds the product when there is one', () =>
     {
-        const target = checkoutTarget({ txn_id: 'txn_1' }, 'https://checkout.example.dev/', 'lpdf', BASE);
+        const target = checkoutTarget({ transactionId: 'txn_1' }, 'https://checkout.example.dev/', 'lpdf', BASE);
 
         expect(new URL(target).searchParams.get('product')).toBe('lpdf');
     });
 
     it('resolves a relative checkout page against the current page', () =>
     {
-        const target = checkoutTarget({ txn_id: 'txn_1' }, '/checkout', undefined, BASE);
+        const target = checkoutTarget({ transactionId: 'txn_1' }, '/checkout', undefined, BASE);
 
         expect(target).toBe('https://app.example.com/checkout?txn_id=txn_1');
     });
 
     it('goes to the providers own page when there is no checkout page', () =>
     {
-        const target = checkoutTarget({ txn_id: 'cs_1', checkout_url: 'https://pay.stripe.example/c/cs_1' }, undefined, undefined, BASE);
+        const target = checkoutTarget({ transactionId: 'cs_1', checkoutUrl: 'https://pay.stripe.example/c/cs_1' }, undefined, undefined, BASE);
 
         expect(target).toBe('https://pay.stripe.example/c/cs_1');
     });
@@ -131,20 +131,20 @@ describe('checkoutTarget', () =>
     it('prefers the checkout page over the providers page', () =>
     {
         const target = checkoutTarget(
-            { txn_id: 'txn_1', checkout_url: 'https://pay.other.example/x' }, 'https://checkout.example.dev/', undefined, BASE);
+            { transactionId: 'txn_1', checkoutUrl: 'https://pay.other.example/x' }, 'https://checkout.example.dev/', undefined, BASE);
 
         expect(target.startsWith('https://checkout.example.dev/')).toBe(true);
     });
 
     it('fails when there is nowhere to go', () =>
     {
-        expect(() => checkoutTarget({ txn_id: 'txn_1', checkout_url: null }, undefined, undefined, BASE))
+        expect(() => checkoutTarget({ transactionId: 'txn_1', checkoutUrl: null }, undefined, undefined, BASE))
             .toThrow(PaySignalUiError);
     });
 
     it('refuses a checkout page that is not https', () =>
     {
-        expect(() => checkoutTarget({ txn_id: 'txn_1' }, 'javascript:alert(1)', undefined, BASE))
+        expect(() => checkoutTarget({ transactionId: 'txn_1' }, 'javascript:alert(1)', undefined, BASE))
             .toThrow(PaySignalUiError);
     });
 });

@@ -16,10 +16,15 @@ Button mode, when `plan` is set:
                     checkout-url="https://checkout.example.com/" product="myapp"></paysignal-checkout>
 ```
 
-On click it POSTs `{ "plan": "pro" }` (plus any fields in the `body` property) to `endpoint`, and expects
-`{ "txn_id": "…", "checkout_url": "…" | null }`. It then goes to `checkout-url` with `?txn_id=` (and
-`&product=`), or, with no `checkout-url`, to the returned `checkout_url`. Stripe returns its own hosted
-page, so a Stripe app sets no `checkout-url`.
+On click it POSTs `{ "plan": "pro" }` (plus any fields in the `body` property) to `endpoint`, as
+`application/json`, and expects `{ "transactionId": "…", "checkoutUrl": "…" | null }`: what the backend SDK's
+create-checkout returns, so the endpoint can answer with that as it is. It then goes to `checkout-url` with
+`?txn_id=` (and `&product=`), or, with no `checkout-url`, to the returned `checkoutUrl`. Stripe returns its
+own hosted page, so a Stripe app sets no `checkout-url`.
+
+The endpoint should refuse a request that isn't `application/json` with 415: the element always sends that
+type, and a form posted from another site with the buyer's cookies can't. The same goes for
+`<paysignal-manage>`'s endpoint.
 
 Page mode, when `client-token` is set and there is no `plan`. This is the checkout page for Paddle:
 
@@ -131,7 +136,7 @@ The elements render into light DOM and ship no CSS. Style the classes from your 
 
 ## Navigation is limited to https
 
-Whatever the component is about to open (the returned `checkout_url`, `checkout-url`, `portalUrl`) must
+Whatever the component is about to open (the returned `checkoutUrl`, `checkout-url`, `portalUrl`) must
 be `https:`, or `http:` to localhost for development. Anything else is refused with an error event.
 
 ## Develop
@@ -144,11 +149,25 @@ npm run test:components # the elements, in Chromium (npx playwright install chro
 npm run build          # dist/esm and dist/browser/paysignal-ui.js
 ```
 
+The admin page (`src/admin/`) is served by `paysignal-dotnet`, which embeds a frozen copy of it. With that
+repo cloned beside this one, as `paysignal/paysignal`'s `repos/` folder holds them:
+
+```
+npm run build:admin              # build dist/admin and copy it into paysignal-dotnet, with its stamp
+npm run build:admin -- --check   # build dist/admin and fail when paysignal-dotnet's copy differs
+```
+
+The stamp, `frozen-copy.json` in the copy, names this repo's commit the copy was built from and a hash of the
+copy. `paysignal-dotnet`'s CI fails when the copy doesn't match the hash, or when the commit is marked `-dirty`,
+as when it was built from changes not committed here: commit here first, then build and commit the copy there.
+The JSON between the page and the .NET endpoints is the two repos' own contract, not in the spec.
+
 ## Contract
 
 The two endpoints the components call, their request and response shapes, and the URL the checkout page is
 opened with are specified in `spec/openapi.yaml` in `paysignal/paysignal`. `src/api.ts` mirrors the
-response shapes by hand; nothing checks the two against each other yet.
+response shapes by hand, and the tests answer with them as the spec names them, the way `paysignal-dotnet`
+writes them. Nothing here reads the spec file itself.
 
 ## License
 

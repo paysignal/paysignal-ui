@@ -35,4 +35,13 @@ describe('adminApi', () =>
 
         expect(headersOf(fetch).has(ADMIN_HEADER)).toBe(false);
     });
+
+    it('takes the app root the server filled in, and "/" when it filled in none', () =>
+    {
+        adminApi.init('', '', '/myapp/');
+        expect(adminApi.appRoot).toBe('/myapp/');
+
+        adminApi.init('', '', '');
+        expect(adminApi.appRoot).toBe('/');
+    });
 });

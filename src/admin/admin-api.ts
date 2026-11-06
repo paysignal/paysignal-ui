@@ -14,21 +14,30 @@ class AdminApi
     private _tokenUrl = '';
     private _tokenField = 'accessToken';
     private _token: string | null = null;
+    private _appRoot = '/';
 
     /** The area's root comes from the page's <base href>, which the server fills in with
-     *  /{prefix}/admin/ — not from searching the address for "/admin", which a prefix could contain.
-     *  The token settings are AddAdmin's TokenFrom, empty when the app named none. */
-    init(tokenUrl: string, tokenField: string): void
+     *  {path base}/{prefix}/admin/ — not from searching the address for "/admin", which a prefix could
+     *  contain. The app's root is its path base, "/" without one. The token settings are AddAdmin's
+     *  TokenFrom, empty when the app named none. */
+    init(tokenUrl: string, tokenField: string, appRoot: string): void
     {
         this._root = new URL(document.baseURI).pathname.replace(/\/+$/, '');
+        this._appRoot = appRoot || '/';
         this._tokenUrl = tokenUrl;
         this._tokenField = tokenField || 'accessToken';
     }
 
-    /** /{prefix}/admin, with no trailing slash. */
+    /** {path base}/{prefix}/admin, with no trailing slash. */
     get root(): string
     {
         return this._root;
+    }
+
+    /** Where the app itself starts: its path base, with a trailing slash. */
+    get appRoot(): string
+    {
+        return this._appRoot;
     }
 
     /** POSTs to the app's refresh URL with the page's cookies and keeps the token from the answer.

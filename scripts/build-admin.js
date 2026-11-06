@@ -1,19 +1,30 @@
 // Builds the admin page's bundle (Lit inlined: the page stands alone) and assembles dist/admin/: the
 // JS, relayout's CSS and the PaySignal favicon (copied from their own repos, not kept here by hand),
-// the hand-written stylesheet and page, and a version stamp. Then copies the folder into the sibling
-// paysignal-dotnet repo, which embeds and serves it. That copy is a frozen artifact: a change here
-// does nothing until this script runs again and the refreshed copy is committed there.
+// and the hand-written stylesheet and page. Then copies the folder into the sibling paysignal-dotnet
+// repo, which embeds and serves it, with a stamp naming the commit here it was built from. That copy
+// is a frozen artifact: a change here does nothing until this script runs again and the refreshed
+// copy is committed there.
+//
+//   node scripts/build-admin.js           build, then copy into paysignal-dotnet and stamp the copy
+//   node scripts/build-admin.js --check   build, then fail when paysignal-dotnet's copy differs from it
 import { rollup } from 'rollup';
 import resolve from '@rollup/plugin-node-resolve';
 import typescript from '@rollup/plugin-typescript';
-import { readFileSync, writeFileSync, copyFileSync, mkdirSync, rmSync, cpSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, extname, join } from 'node:path';
+import { differences, filesIn, sourceCommit, writeStamp } from './frozen-copy.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const outDir = join(root, 'dist', 'admin');
 const assetsDir = join(outDir, 'assets');
+const dotnetTarget = join(root, '..', 'paysignal-dotnet', 'src', 'PaySignal', 'Admin', 'wwwroot');
+const check = process.argv.includes('--check');
+
+// The files git stores as text. Git keeps them with LF line endings (.gitattributes), so the build
+// writes them that way too, and the copy committed in paysignal-dotnet is byte for byte the build.
+const TEXT_EXTENSIONS = new Set(['.css', '.html', '.js', '.map']);
 
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
@@ -47,16 +58,42 @@ copyFileSync(join(siblings, 'codesense', 'logos', 'dist', 'paysignal-favicon.ico
 copyFileSync(join(here, 'admin-assets', 'admin.css'), join(assetsDir, 'admin.css'));
 copyFileSync(join(here, 'admin-assets', 'index.html'), join(outDir, 'index.html'));
 
-// ── Version stamp ──────────────────────────────────────────────────────────────────────────────────
-// Which build of this package the embedded copy came from, for anyone checking it is not stale.
-writeFileSync(join(outDir, 'version.txt'), `${pkg.version}\n`);
+// ── Line endings ───────────────────────────────────────────────────────────────────────────────────
+// tslib's licence header, which the bundle inlines, comes with CRLF.
+for (const path of filesIn(outDir).filter(path => TEXT_EXTENSIONS.has(extname(path))))
+{
+    const file = join(outDir, path);
+    const text = readFileSync(file, 'utf8');
+    if (text.includes('\r\n')) writeFileSync(file, text.replaceAll('\r\n', '\n'));
+}
 
 console.log(`Built dist/admin (@paysignal/ui ${pkg.version})`);
 
-// ── Copy into paysignal-dotnet ─────────────────────────────────────────────────────────────────────
-const dotnetTarget = join(root, '..', 'paysignal-dotnet', 'src', 'PaySignal', 'Admin', 'wwwroot');
-rmSync(dotnetTarget, { recursive: true, force: true });
-mkdirSync(dotnetTarget, { recursive: true });
-cpSync(outDir, dotnetTarget, { recursive: true });
+if (check)
+{
+    // ── Compare with paysignal-dotnet's copy ───────────────────────────────────────────────────────
+    const differ = differences(outDir, dotnetTarget);
+    if (differ.length)
+    {
+        console.error(`paysignal-dotnet's admin bundle differs from this build (${differ.join(', ')}). `
+            + 'Run npm run build:admin here and commit the refreshed copy there.');
+        process.exitCode = 1;
+    }
+    else
+    {
+        console.log(`paysignal-dotnet's admin bundle matches this build (${filesIn(outDir).length} files).`);
+    }
+}
+else
+{
+    // ── Copy into paysignal-dotnet ─────────────────────────────────────────────────────────────────
+    rmSync(dotnetTarget, { recursive: true, force: true });
+    mkdirSync(dotnetTarget, { recursive: true });
+    cpSync(outDir, dotnetTarget, { recursive: true });
+    writeStamp(dotnetTarget, {
+        source: 'paysignal/paysignal-ui dist/admin, built by npm run build:admin',
+        commit: sourceCommit(root),
+    });
 
-console.log(`Copied dist/admin -> ${dotnetTarget}`);
+    console.log(`Copied dist/admin -> ${dotnetTarget}; commit the copy in paysignal-dotnet.`);
+}

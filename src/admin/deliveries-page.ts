@@ -41,6 +41,11 @@ export class PaySignalDeliveriesPage extends LitElement
     // point forward. Index 0 is always the first page's null.
     private _cursors: (string | null)[] = [null];
 
+    // Counts the requests made, so only the latest one's answer is shown. The form and the pager stay
+    // usable while a page loads: a slow answer for an earlier filter or page could otherwise arrive last
+    // and show its rows under the newer one.
+    private _latestRequest = 0;
+
     private _onPopState = (): void => { this._applyAddress(); };
 
     override createRenderRoot(): HTMLElement
@@ -59,6 +64,7 @@ export class PaySignalDeliveriesPage extends LitElement
     {
         super.disconnectedCallback();
         window.removeEventListener('popstate', this._onPopState);
+        this._latestRequest++;   // Whatever is still on its way is no longer wanted.
     }
 
     /** Takes the filter from the address and starts over from the first page when it changed. The back
@@ -80,6 +86,7 @@ export class PaySignalDeliveriesPage extends LitElement
 
     private async _fetch(cursor: string | null): Promise<void>
     {
+        const request = ++this._latestRequest;
         this._load = { kind: 'loading' };
 
         const params = new URLSearchParams(filterQuery(this._filter));
@@ -87,6 +94,8 @@ export class PaySignalDeliveriesPage extends LitElement
         const query = params.toString();
 
         const result = await adminApi.getJson<DeliveriesResponse>(`deliveries${query ? `?${query}` : ''}`);
+        if (request !== this._latestRequest) return;
+
         if (!result.ok)
         {
             this._entries = [];
@@ -372,10 +381,10 @@ export class PaySignalDeliveriesPage extends LitElement
         this._filterBy({ kind: 'link', value: link.type, linkId: link.id });
     }
 
-    private _filterById(e: Event, kind: FilterKind, value: string): void
+    private _filterById(e: Event, kind: FilterKind, value: string, provider: string): void
     {
         e.stopPropagation();
-        this._filterBy({ kind, value });
+        this._filterBy({ kind, value, provider });
     }
 
     // ── The opened row ───────────────────────────────────────────────────────────────────────────────
@@ -388,16 +397,16 @@ export class PaySignalDeliveriesPage extends LitElement
             <dl class="admin-detail rl-column rl-gap-s">
                 ${this._field('Provider', html`${entry.provider}`)}
                 ${when(entry.eventId, id => this._field('Event', html`
-                    ${this._idButton('event', id)}
+                    ${this._idButton('event', id, entry.provider)}
                     ${entry.eventType ? html`<span class="admin-muted"> · ${entry.eventType}</span>` : nothing}
                 `))}
                 ${when(entry.occurredAt, occurredAt => this._field('Occurred', html`
                     ${formatTime(occurredAt)}
                     <span class="admin-muted"> · arrived after ${lagText(occurredAt, entry.receivedAt)}</span>
                 `))}
-                ${when(refs?.transactionId, id => this._field('Transaction', this._idButton('transaction', id)))}
-                ${when(refs?.subscriptionId, id => this._field('Subscription', this._idButton('subscription', id)))}
-                ${when(refs?.customerId, id => this._field('Customer', this._idButton('customer', id)))}
+                ${when(refs?.transactionId, id => this._field('Transaction', this._idButton('transaction', id, entry.provider)))}
+                ${when(refs?.subscriptionId, id => this._field('Subscription', this._idButton('subscription', id, entry.provider)))}
+                ${when(refs?.customerId, id => this._field('Customer', this._idButton('customer', id, entry.provider)))}
                 ${when(refs?.adjustmentId, id => this._field('Adjustment', html`<span class="admin-mono">${id}</span>`))}
                 ${when(entry.rejection, rejection => this._field('Rejected', html`<span class="admin-danger">${rejectionLabel(rejection)}</span>`))}
                 ${when(entry.detail, detail => this._field('Detail', html`${detail}`))}
@@ -442,11 +451,12 @@ export class PaySignalDeliveriesPage extends LitElement
         `;
     }
 
-    private _idButton(kind: FilterKind, id: string): TemplateResult
+    /** An id from a row filters under that row's provider: the id is that provider's own. */
+    private _idButton(kind: FilterKind, id: string, provider: string): TemplateResult
     {
         return html`
             <button type="button" class="admin-idlink admin-mono" title="Show every delivery for this ${kind}"
-                @click=${(e: Event) => this._filterById(e, kind, id)}>${id}</button>
+                @click=${(e: Event) => this._filterById(e, kind, id, provider)}>${id}</button>
         `;
     }
 }

@@ -8,11 +8,12 @@ export interface PulseDay
     bySignal: Record<string, number>;
 }
 
+/** Over each event's first attempt only, so a retry or a replay hours later is not counted as lag. */
 export interface PulseLag
 {
     count: number;
-    averageSeconds: number;
-    maxSeconds: number;
+    medianSeconds: number;
+    p95Seconds: number;
 }
 
 export interface PulseReport
@@ -57,11 +58,18 @@ export function sinceText(iso: string, now: number = Date.now()): string
     return Number.isNaN(ms) ? '' : `${durationText(ms / 1000)} ago`;
 }
 
-/** A day's counts, for a bar's tooltip: "5 — 3 accepted, 2 ignored", or "no deliveries". */
+/** A day's counts, for a bar's tooltip: "2026-09-28 UTC: 5 — 3 accepted, 2 ignored", or "no deliveries".
+ *  The server counts by UTC day, which is not the reader's own day everywhere. */
 export function dayDetail(day: PulseDay): string
 {
-    if (day.total === 0) return `${day.date}: no deliveries`;
+    if (day.total === 0) return `${day.date} UTC: no deliveries`;
 
     const byOutcome = Object.entries(day.byOutcome).map(([outcome, count]) => `${count} ${outcome}`).join(', ');
-    return `${day.date}: ${day.total} — ${byOutcome}`;
+    return `${day.date} UTC: ${day.total} — ${byOutcome}`;
+}
+
+/** "4 s typically, 95% within 2 min": the median and the 95th percentile. */
+export function lagSummary(lag: PulseLag): string
+{
+    return `${durationText(lag.medianSeconds)} typically, 95% within ${durationText(lag.p95Seconds)}`;
 }

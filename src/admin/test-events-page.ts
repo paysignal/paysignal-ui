@@ -3,6 +3,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { when } from 'lit/directives/when.js';
 import { adminApi } from './admin-api.js';
 import { adminNavigate } from './admin-router.js';
+import { filterQuery } from './deliveries-filter.js';
 import { providerName } from './setup-model.js';
 import type { TestEventProvider, TestEventResult, TestEventsResponse } from './test-events-model.js';
 
@@ -14,7 +15,7 @@ type LoadState =
 type SendState =
     | { kind: 'idle' }
     | { kind: 'sending' }
-    | { kind: 'sent'; result: TestEventResult }
+    | { kind: 'sent'; result: TestEventResult; provider: string }
     | { kind: 'error'; status: number };
 
 /** Fires one of the provider's own events at this app's destination, live, and shows how the delivery went. */
@@ -61,9 +62,10 @@ export class PaySignalTestEventsPage extends LitElement
 
         this._send = { kind: 'sending' };
 
-        const result = await adminApi.postJson<TestEventResult>('test-events', { provider: this._provider, eventType: this._eventType });
+        const provider = this._provider;
+        const result = await adminApi.postJson<TestEventResult>('test-events', { provider, eventType: this._eventType });
 
-        this._send = result.ok ? { kind: 'sent', result: result.data } : { kind: 'error', status: result.status };
+        this._send = result.ok ? { kind: 'sent', result: result.data, provider } : { kind: 'error', status: result.status };
     }
 
     private _onProviderChange(e: Event): void
@@ -77,9 +79,10 @@ export class PaySignalTestEventsPage extends LitElement
         this._eventType = (e.target as HTMLSelectElement).value;
     }
 
-    private _openInDeliveries(eventId: string): void
+    /** The event's deliveries, under the provider it was sent through. */
+    private _openInDeliveries(eventId: string, provider: string): void
     {
-        adminNavigate(`/deliveries?event=${encodeURIComponent(eventId)}`);
+        adminNavigate(`/deliveries?${filterQuery({ kind: 'event', value: eventId, provider })}`);
     }
 
     override render()
@@ -152,7 +155,7 @@ export class PaySignalTestEventsPage extends LitElement
                         <strong>${send.result.ok ? 'Sent.' : 'Not sent.'}</strong>
                         <span>${send.result.detail}</span>
                         ${when(send.result.eventId, eventId => html`
-                            <button type="button" class="admin-btn" @click=${() => this._openInDeliveries(eventId)}>
+                            <button type="button" class="admin-btn" @click=${() => this._openInDeliveries(eventId, send.provider)}>
                                 Open in Deliveries
                             </button>
                         `)}

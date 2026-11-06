@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handlersSummary, lagText, outcomeLabel, outcomeTone, rejectionLabel } from './deliveries-model.js';
+import { formatTime, handlersSummary, lagText, outcomeLabel, outcomeTone, rejectionLabel } from './deliveries-model.js';
 
 describe('outcomes', () =>
 {
@@ -64,5 +64,22 @@ describe('lagText', () =>
     it('is empty for a time it cannot read', () =>
     {
         expect(lagText('not a time', at(0))).toBe('');
+    });
+});
+
+describe('formatTime', () =>
+{
+    it('names the zone the time is shown in', () =>
+    {
+        const time = '2026-09-28T21:00:00Z';
+        const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
+            .formatToParts(new Date(time)).find(part => part.type === 'timeZoneName')!.value;
+
+        expect(formatTime(time)).toContain(zone);
+    });
+
+    it('returns a time it cannot read unchanged', () =>
+    {
+        expect(formatTime('not-a-time')).toBe('not-a-time');
     });
 });

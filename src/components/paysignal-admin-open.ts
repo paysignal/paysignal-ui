@@ -62,14 +62,16 @@ const styles = css`
 
 /**
  * Opens PaySignal's admin area in a new tab. The area is where the app's `MapPaySignal(prefix)` put it,
- * `/{prefix}/admin`: `/paysignal/admin` with the default prefix, which is this element's default too.
+ * `/{prefix}/admin`: `/paysignal/admin` with the default prefix, which is this element's default too. It
+ * sits on the app's own pages, which PaySignal doesn't render, so it can't know the app's path base: an app
+ * under `UsePathBase("/myapp")` sets `href` to `/myapp/paysignal/admin`.
  */
 @customElement('paysignal-admin-open')
 export class PaySignalAdminOpen extends LitElement
 {
     static override styles = styles;
 
-    /** The admin area's address; set it when the app mapped PaySignal under another prefix. */
+    /** The admin area's address; set it when the app mapped PaySignal under another prefix or runs under a path base. */
     @property() accessor href = '/paysignal/admin';
 
     /** The button's text. */

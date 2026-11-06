@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <!-- The ADMIN_* placeholders are filled in by PaySignal's AdminEndpoints before this page is served.
-     The base is the area's own root (/{prefix}/admin/), so a deep link such as .../admin/deliveries
-     resolves the assets against the root rather than its own path, and the page reads its API's
-     address from it. The version sits in every asset URL as a path segment, not a query string, so a
+     The base is the area's own root ({path base}/{prefix}/admin/), so a deep link such as
+     .../admin/deliveries resolves the assets against the root rather than its own path, and the page
+     reads its API's address from it. The app root is the app's path base, for the link back to the app. The version sits in every asset URL as a path segment, not a query string, so a
      CDN keyed on the path alone still sees a new URL on each release; the server ignores it. It goes
      in twice: escaped in the URLs, plain in the version attribute a person reads. -->
 <base href="%ADMIN_BASE%">
@@ -17,6 +17,6 @@
 <script src="assets/%ADMIN_VERSION%/admin.js"></script>
 </head>
 <body>
-<paysignal-admin-app version="%ADMIN_VERSION_PLAIN%" token-url="%ADMIN_TOKEN_URL%" token-field="%ADMIN_TOKEN_FIELD%"></paysignal-admin-app>
+<paysignal-admin-app version="%ADMIN_VERSION_PLAIN%" token-url="%ADMIN_TOKEN_URL%" token-field="%ADMIN_TOKEN_FIELD%" app-root="%ADMIN_APP_ROOT%"></paysignal-admin-app>
 </body>
 </html>

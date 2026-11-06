@@ -39,16 +39,23 @@ export function flagLabel(kind: ReconciliationFlagKind): string
     return FLAG_KINDS[kind] ?? kind;
 }
 
-/** One line for the whole report: "2 mismatches" or "No mismatches". Findings with a problem outrank a clean flag list. */
+/** One line for the whole report: "2 mismatches", "No mismatches", or "Incomplete". Findings with a problem
+ *  outrank a clean flag list. A warning means part of the window was not compared (a list was cut short),
+ *  so no flags is not all clear. */
 export function reconciliationSummary(report: ReconciliationReport): { text: string; status: SetupStatus }
 {
     const problem = report.findings.find(f => f.status === 'problem');
     if (problem) return { text: 'Could not run', status: 'problem' };
 
+    const incomplete = report.findings.some(f => f.status === 'warning');
     const count = report.flags.length;
-    return count === 0
-        ? { text: 'No mismatches', status: 'ok' }
-        : { text: `${count} ${count === 1 ? 'mismatch' : 'mismatches'}`, status: 'problem' };
+    if (count > 0)
+    {
+        const mismatches = `${count} ${count === 1 ? 'mismatch' : 'mismatches'}`;
+        return { text: incomplete ? `${mismatches}, incomplete` : mismatches, status: 'problem' };
+    }
+
+    return incomplete ? { text: 'Incomplete', status: 'warning' } : { text: 'No mismatches', status: 'ok' };
 }
 
 export { statusTone };

@@ -81,7 +81,7 @@ export class PaySignalAdminApp extends LitElement
         super.connectedCallback();
         initTheme();
         // Read once, straight from the markup the server wrote: they never change after load.
-        adminApi.init(this.getAttribute('token-url') ?? '', this.getAttribute('token-field') ?? '');
+        adminApi.init(this.getAttribute('token-url') ?? '', this.getAttribute('token-field') ?? '', this.getAttribute('app-root') ?? '');
         this._route = parseRoute();
         window.addEventListener('popstate', this._onPopState);
         void this._boot();
@@ -133,7 +133,7 @@ export class PaySignalAdminApp extends LitElement
                 return html`
                     <main class="admin-main">
                         <p>Sign in to the app first, then reopen this page.</p>
-                        <a href="/">Go to the app</a>
+                        <a href=${adminApi.appRoot}>Go to the app</a>
                     </main>
                 `;
             case 'forbidden':

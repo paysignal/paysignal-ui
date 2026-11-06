@@ -70,7 +70,7 @@ async function postJson<T>(
     }
     catch (cause)
     {
-        if (deadline.aborted) throw timedOut(endpoint, undefined, cause);
+        if (deadline.aborted) throw timedOut(endpoint, cause);
         throw new PaySignalUiError(`Could not reach ${endpoint}.`, { cause });
     }
 
@@ -86,7 +86,7 @@ async function postJson<T>(
     }
     catch (cause)
     {
-        if (deadline.aborted) throw timedOut(endpoint, response.status, cause);
+        if (deadline.aborted) throw timedOut(endpoint, cause);
         throw new PaySignalUiError(`${endpoint} did not answer with JSON.`, { status: response.status, cause });
     }
 
@@ -115,9 +115,13 @@ function beforeDeadline<T>(work: Promise<T>, deadline: AbortSignal): Promise<T>
     });
 }
 
-function timedOut(endpoint: string, status: number | undefined, cause: unknown): PaySignalUiError
+/**
+ * A timeout has no status, even when the headers came in time and only the body was late: the
+ * status is for telling the endpoint's refusals apart, and a late body is no refusal.
+ */
+function timedOut(endpoint: string, cause: unknown): PaySignalUiError
 {
-    return new PaySignalUiError(`${endpoint} did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds.`, { status, cause });
+    return new PaySignalUiError(`${endpoint} did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds.`, { cause });
 }
 
 function readCheckoutSession(answer: unknown): CheckoutSession | undefined

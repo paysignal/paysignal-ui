@@ -143,6 +143,7 @@ describe('the time limit', () =>
         const error = await pending;
 
         expect((error as PaySignalUiError).message).toMatch(/did not answer within 20 seconds/);
+        expect((error as PaySignalUiError).status).toBeUndefined();
     });
 });
 

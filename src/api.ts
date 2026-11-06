@@ -1,8 +1,15 @@
 import { PaySignalUiError } from './errors.js';
 
 /**
+ * How long the app's endpoint has to answer, its body included. A hung endpoint would otherwise
+ * leave a button disabled for good, and `<paysignal-manage>`'s blank tab open.
+ */
+export const REQUEST_TIMEOUT_MS = 20_000;
+
+/**
  * How requests to the app's endpoint are made. Defaults to `fetch`; an app that needs a token on
- * the request passes its own, such as AuthStack's `authenticatedFetch`.
+ * the request passes its own, such as AuthStack's `authenticatedFetch`. It gets the request's
+ * `signal`, which aborts at the time limit; one that ignores it is given up on all the same.
  */
 export type Fetcher = typeof fetch;
 
@@ -48,18 +55,22 @@ async function postJson<T>(
     read: (answer: unknown) => T | undefined,
 ): Promise<T>
 {
+    const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+
     let response: Response;
     try
     {
-        response = await fetcher(endpoint, {
+        response = await beforeDeadline(fetcher(endpoint, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify(body),
-        });
+            signal: deadline,
+        }), deadline);
     }
     catch (cause)
     {
+        if (deadline.aborted) throw timedOut(endpoint, undefined, cause);
         throw new PaySignalUiError(`Could not reach ${endpoint}.`, { cause });
     }
 
@@ -71,10 +82,11 @@ async function postJson<T>(
     let answer: unknown;
     try
     {
-        answer = await response.json();
+        answer = await beforeDeadline(response.json(), deadline);
     }
     catch (cause)
     {
+        if (deadline.aborted) throw timedOut(endpoint, response.status, cause);
         throw new PaySignalUiError(`${endpoint} did not answer with JSON.`, { status: response.status, cause });
     }
 
@@ -85,6 +97,27 @@ async function postJson<T>(
     }
 
     return session;
+}
+
+/**
+ * Settles with `work`, or fails with the deadline's reason once it passes, whichever comes first.
+ * The signal alone isn't enough: a fetcher may not pass it on.
+ */
+function beforeDeadline<T>(work: Promise<T>, deadline: AbortSignal): Promise<T>
+{
+    if (deadline.aborted) return Promise.reject(deadline.reason);
+
+    return new Promise<T>((resolve, reject) =>
+    {
+        const giveUp = (): void => reject(deadline.reason);
+        deadline.addEventListener('abort', giveUp, { once: true });
+        work.then(resolve, reject).finally(() => deadline.removeEventListener('abort', giveUp));
+    });
+}
+
+function timedOut(endpoint: string, status: number | undefined, cause: unknown): PaySignalUiError
+{
+    return new PaySignalUiError(`${endpoint} did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds.`, { status, cause });
 }
 
 function readCheckoutSession(answer: unknown): CheckoutSession | undefined

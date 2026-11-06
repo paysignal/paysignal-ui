@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { requestCheckoutSession, requestPortalSession, type Fetcher } from './api.js';
 import { PaySignalUiError } from './errors.js';
 
@@ -76,6 +76,73 @@ describe('requestCheckoutSession', () =>
     ])('fails when the answer is %j', async (answer) =>
     {
         await expect(requestCheckoutSession('/api/checkout', {}, answering(answer))).rejects.toThrow(/unexpected shape/);
+    });
+});
+
+describe('the time limit', () =>
+{
+    /** Stands in for AbortSignal.timeout, so a test can make the time pass at once. */
+    function controlTime(): { requested: number[]; elapse(): void }
+    {
+        const requested: number[] = [];
+        const deadlines: AbortController[] = [];
+        vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) =>
+        {
+            requested.push(ms);
+            const deadline = new AbortController();
+            deadlines.push(deadline);
+            return deadline.signal;
+        });
+        return {
+            requested,
+            elapse: () => deadlines.forEach((deadline) => deadline.abort(new DOMException('signal timed out', 'TimeoutError'))),
+        };
+    }
+
+    /** An endpoint that never answers, and doesn't listen to the signal either. */
+    const hung = vi.fn(() => new Promise<Response>(() => undefined)) as unknown as Fetcher;
+
+    afterEach(() =>
+    {
+        vi.restoreAllMocks();
+    });
+
+    it('is 20 seconds, and the fetcher gets its signal', async () =>
+    {
+        const time = controlTime();
+        const fetcher = answering({ txn_id: 'txn_1' });
+
+        await requestCheckoutSession('/api/checkout', {}, fetcher);
+
+        expect(time.requested).toEqual([20_000]);
+        expect(vi.mocked(fetcher).mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    });
+
+    it('gives up on an endpoint that never answers', async () =>
+    {
+        const time = controlTime();
+        const pending = requestCheckoutSession('/api/checkout', {}, hung).catch((e: unknown) => e);
+
+        time.elapse();
+        const error = await pending;
+
+        expect(error).toBeInstanceOf(PaySignalUiError);
+        expect((error as PaySignalUiError).message).toBe('/api/checkout did not answer within 20 seconds.');
+        expect((error as PaySignalUiError).status).toBeUndefined();
+    });
+
+    it('gives up on an answer whose body never arrives', async () =>
+    {
+        const time = controlTime();
+        const endless = new ReadableStream<Uint8Array>({ start: () => undefined });
+        const fetcher = vi.fn(async () => new Response(endless, { status: 200 })) as unknown as Fetcher;
+        const pending = requestPortalSession('/api/portal', {}, fetcher).catch((e: unknown) => e);
+
+        await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
+        time.elapse();
+        const error = await pending;
+
+        expect((error as PaySignalUiError).message).toMatch(/did not answer within 20 seconds/);
     });
 });
 

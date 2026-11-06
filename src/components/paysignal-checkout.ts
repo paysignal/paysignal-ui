@@ -254,13 +254,17 @@ export class PaySignalCheckout extends LitElement
         // forward to it again finds a way back in rather than "Starting checkout…".
         this._closed = true;
 
+        void this.focusReopen();
+
         const goBack = this.dispatchEvent(new CustomEvent('paysignal-dismissed', {
             bubbles: true,
             composed: true,
             cancelable: true,
         }));
-        if (goBack && canGoBack()) window.history.back();
-        else void this.focusReopen();
+        // A page opened in a new tab, or from a link in an email, has a history of one entry and
+        // nowhere to go back to. The Navigation API's canGoBack can't stand in for this: it counts
+        // only same-origin entries, and the page that sent the buyer here is usually on another.
+        if (goBack && window.history.length > 1) window.history.back();
     }
 
     private async focusReopen(): Promise<void>
@@ -299,16 +303,6 @@ export class PaySignalCheckout extends LitElement
             detail: { message, error },
         }));
     }
-}
-
-/**
- * Whether going back would leave this page. One opened in a new tab, or from a link in an email,
- * has nowhere to go. The Navigation API knows; without it, a history of one entry means that.
- */
-function canGoBack(): boolean
-{
-    const navigation = (window as unknown as { navigation?: { canGoBack?: boolean } }).navigation;
-    return navigation?.canGoBack ?? window.history.length > 1;
 }
 
 declare global

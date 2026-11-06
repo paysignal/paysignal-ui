@@ -322,13 +322,15 @@ function installFakePaddle(): FakePaddle
 }
 
 /**
- * Says whether there is a page to go back to, and counts the times the component goes back rather
- * than letting it: the test page must stay put.
+ * Gives the history this many entries, and counts the times the component goes back rather than
+ * letting it: the test page must stay put. The Navigation API says there is nothing to go back to,
+ * as it does when the page before is on another origin, the usual way a buyer arrives.
  */
-function stubHistory(canGoBack: boolean): { backs: number }
+function stubHistory(length: number): { backs: number }
 {
     const seen = { backs: 0 };
-    Object.defineProperty(navigationApi(), 'canGoBack', { value: canGoBack, configurable: true });
+    Object.defineProperty(navigationApi(), 'canGoBack', { value: false, configurable: true });
+    Object.defineProperty(history, 'length', { value: length, configurable: true });
     Object.defineProperty(history, 'back', { value: () => { seen.backs++; }, configurable: true });
     return seen;
 }
@@ -337,6 +339,7 @@ function restoreHistory(): void
 {
     // Both were set on the instances, so deleting them brings back the browser's own.
     delete (navigationApi() as { canGoBack?: boolean }).canGoBack;
+    delete (history as { length?: number }).length;
     delete (history as { back?: () => void }).back;
 }
 
@@ -492,7 +495,7 @@ describe('<paysignal-checkout> in page mode', () =>
 
     it('raises a dismissed event when the buyer closes the overlay without paying, and cancelling it stops the going back', async () =>
     {
-        const seen = stubHistory(true);
+        const seen = stubHistory(3);
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1' });
         const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
@@ -510,9 +513,9 @@ describe('<paysignal-checkout> in page mode', () =>
         expect(seen.backs).to.equal(0);
     });
 
-    it('goes back when the buyer closes the overlay and there is a page to go back to', async () =>
+    it('goes back when the buyer closes the overlay and there is a page to go back to, from another origin too', async () =>
     {
-        const seen = stubHistory(true);
+        const seen = stubHistory(3);
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1' });
         await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);
@@ -525,7 +528,7 @@ describe('<paysignal-checkout> in page mode', () =>
 
     it('says the checkout is closed, with a button that reopens it, when there is no page to go back to', async () =>
     {
-        const seen = stubHistory(false);
+        const seen = stubHistory(1);
         const paddle = installFakePaddle();
         setQuery({ txn_id: 'txn_1' });
         const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="live_tok"></paysignal-checkout>`);

@@ -65,30 +65,30 @@ export function buildReturnUrl(
 }
 
 /**
- * Where button mode sends the buyer once the app has created the transaction: the page named by
- * `checkoutUrl` with the transaction (and product) in its query, or, when there is none, the page
- * the provider returned.
+ * Where button mode sends the buyer once the app has created the transaction: the checkout page
+ * (the element's `checkout-url`) with the transaction as `txn_id`, and the product, in its query,
+ * or, when there is none, the page the provider returned.
  *
  * @throws PaySignalUiError when there is nowhere to go, or the target is not a navigable URL.
  */
 export function checkoutTarget(
     session: CheckoutSession,
-    checkoutUrl: string | undefined,
+    checkoutPage: string | undefined,
     product: string | undefined,
     base: string,
 ): string
 {
-    if (checkoutUrl)
+    if (checkoutPage)
     {
-        const url = new URL(checkoutUrl, base);
-        url.searchParams.set('txn_id', session.txn_id);
+        const url = new URL(checkoutPage, base);
+        url.searchParams.set('txn_id', session.transactionId);
         if (product) url.searchParams.set('product', product);
         return navigableUrl(url.toString(), base);
     }
 
-    if (session.checkout_url) return navigableUrl(session.checkout_url, base);
+    if (session.checkoutUrl) return navigableUrl(session.checkoutUrl, base);
 
-    throw new PaySignalUiError('The endpoint returned no checkout_url, and no checkout-url attribute is set.');
+    throw new PaySignalUiError('The endpoint returned no checkoutUrl, and no checkout-url attribute is set.');
 }
 
 /**

@@ -20,9 +20,9 @@ type Mode = 'button' | 'page';
  * sets `plan` after the first render gets a button and nothing else.
  *
  * **Button mode** (`plan` set) renders a button. On click it POSTs `{ plan, ...body }` to
- * `endpoint`, which is the app's own route, expects `{ txn_id, checkout_url }` back, and sends the
- * buyer to `checkout-url` (with `?txn_id=`, and `&product=` when `product` is set) or, with no
- * `checkout-url`, to the returned `checkout_url`.
+ * `endpoint`, which is the app's own route, expects `{ transactionId, checkoutUrl }` back (what a
+ * backend SDK's create-checkout returns), and sends the buyer to `checkout-url` (with `?txn_id=`,
+ * and `&product=` when `product` is set) or, with no `checkout-url`, to the returned `checkoutUrl`.
  *
  * **Page mode** (`client-token` set, no `plan`) is the checkout page itself, for Paddle. It reads
  * the transaction from the URL, loads Paddle.js, opens the overlay, and on payment goes to

@@ -9,6 +9,12 @@ describe('readFilter', () =>
         expect(readFilter(new URLSearchParams('event=evt_1'))).toEqual({ kind: 'event', value: 'evt_1' });
     });
 
+    it('reads the provider an id is from, when the address names one', () =>
+    {
+        expect(readFilter(new URLSearchParams('event=evt_1&provider=paddle')))
+            .toEqual({ kind: 'event', value: 'evt_1', provider: 'paddle' });
+    });
+
     it('reads a link with its id, or its type alone', () =>
     {
         expect(readFilter(new URLSearchParams('linkType=license&linkId=L-1')))
@@ -29,6 +35,7 @@ describe('filterQuery', () =>
     {
         const filters = [
             { kind: 'customer', value: 'ctm_1' },
+            { kind: 'transaction', value: 'txn_1', provider: 'paddle' },
             { kind: 'link', value: 'license', linkId: 'L 1/2' },
             { kind: 'link', value: 'license' },
         ] as const;

@@ -10,6 +10,9 @@ export interface DeliveryFilter
     value: string;
     /** For a link, the record's id, or undefined for every record of the type. */
     linkId?: string;
+    /** For an id, the provider it is the id of, or undefined for the provider the app calls by default.
+     *  A link names the app's own record, which no provider owns. */
+    provider?: string;
 }
 
 /** The kinds in the order the page offers them, with the words it shows. */
@@ -37,10 +40,11 @@ export function readFilter(params: URLSearchParams): DeliveryFilter | undefined
         return linkId ? { kind: 'link', value: linkType, linkId } : { kind: 'link', value: linkType };
     }
 
+    const provider = params.get('provider')?.trim();
     for (const kind of ID_KINDS)
     {
         const value = params.get(kind)?.trim();
-        if (value) return { kind, value };
+        if (value) return provider ? { kind, value, provider } : { kind, value };
     }
 
     return undefined;
@@ -60,6 +64,7 @@ export function filterQuery(filter: DeliveryFilter | undefined): string
     else
     {
         params.set(filter.kind, filter.value);
+        if (filter.provider) params.set('provider', filter.provider);
     }
 
     return params.toString();

@@ -114,6 +114,21 @@ describe('openPaddleCheckout', () =>
         expect(hooks.onDismissed).not.toHaveBeenCalled();
     });
 
+    it('opens the overlay again for the same transaction, without initialising Paddle twice', async () =>
+    {
+        const { openPaddleCheckout } = await import('./paddle.js');
+        const { paddle, calls, emit } = fakePaddle();
+        const hooks = fakeHooks();
+        const checkout = openPaddleCheckout(paddle, OPTIONS, hooks);
+        emit({ name: 'checkout.closed' });
+
+        checkout.reopen();
+
+        expect(calls.Initialize).toHaveBeenCalledOnce();
+        expect(calls.Checkout.open).toHaveBeenCalledTimes(2);
+        expect(calls.Checkout.open.mock.calls[1]).toEqual(calls.Checkout.open.mock.calls[0]);
+    });
+
     it('ignores events it does not know', async () =>
     {
         const { openPaddleCheckout } = await import('./paddle.js');
@@ -126,6 +141,22 @@ describe('openPaddleCheckout', () =>
 
         expect(hooks.onReturn).not.toHaveBeenCalled();
         expect(hooks.onDismissed).not.toHaveBeenCalled();
+    });
+});
+
+describe('tokenEnvironment', () =>
+{
+    it.each([
+        ['test_7d279f61a3499fed520f7cd8c08', 'sandbox'],
+        ['live_7d279f61a3499fed520f7cd8c08', 'live'],
+        ['__PADDLE_CLIENT_TOKEN__', undefined],
+        ['', undefined],
+        ['TEST_7d279f61a3499fed520f7cd8c08', undefined],
+    ])('reads %j as %s', async (token, environment) =>
+    {
+        const { tokenEnvironment } = await import('./paddle.js');
+
+        expect(tokenEnvironment(token)).toBe(environment);
     });
 });
 

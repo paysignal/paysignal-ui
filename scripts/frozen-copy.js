@@ -49,8 +49,8 @@ export function contentHash(folder)
 
 /**
  * The commit a copy is made from: the source clone's HEAD, with `-dirty` after it when the clone has changes not
- * committed, as `git describe --dirty` marks them. paysignal-dotnet's CI refuses a dirty one, since that copy
- * came from no commit.
+ * committed, untracked files included, since the build can take in any of them. paysignal-dotnet's CI refuses a
+ * dirty one, since that copy came from no commit.
  *
  * @param {string} clone The source repo's folder.
  * @returns {string}

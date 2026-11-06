@@ -149,8 +149,10 @@ npm run test:components # the elements, in Chromium (npx playwright install chro
 npm run build          # dist/esm and dist/browser/paysignal-ui.js
 ```
 
-The admin page (`src/admin/`) is served by `paysignal-dotnet`, which embeds a frozen copy of it. With that
-repo cloned beside this one, as `paysignal/paysignal`'s `repos/` folder holds them:
+The admin page (`src/admin/`) is served by `paysignal-dotnet`, which embeds a frozen copy of it. The build
+needs that repo cloned beside this one, as `paysignal/paysignal`'s `repos/` folder holds them, and two clones
+three folders up, which it copies from: relayout's CSS from `relayout/repos/relayout/dist/css`, and the favicon
+from `codesense/logos/dist`.
 
 ```
 npm run build:admin              # build dist/admin and copy it into paysignal-dotnet, with its stamp

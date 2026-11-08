@@ -16,6 +16,7 @@ function setQuery(entries: Record<string, string>): void
     history.replaceState(null, '', url.toString());
 }
 
+/** Records every navigation the component asks for, and stops it: the test page must stay put. */
 function captureNavigation(el: HTMLElement): { url: string; replace: boolean }[]
 {
     const seen: { url: string; replace: boolean }[] = [];

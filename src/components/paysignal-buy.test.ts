@@ -7,7 +7,7 @@ function jsonFetcher(body: unknown, status = 200): typeof fetch
     return (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
 }
 
-
+/** Records every navigation the component asks for, and stops it: the test page must stay put. */
 function captureNavigation(el: HTMLElement): { url: string; replace: boolean }[]
 {
     const seen: { url: string; replace: boolean }[] = [];
@@ -29,7 +29,7 @@ function alertText(el: HTMLElement): string | undefined
     return el.querySelector('[role="alert"]')?.textContent?.trim();
 }
 
-
+/** Stands in for AbortSignal.timeout, so the request's time limit can pass at once. */
 function controlTime(): { elapse(): void; restore(): void }
 {
     const real = AbortSignal.timeout;

@@ -2,7 +2,7 @@
     "name": "@paysignal/ui",
     "version": "0.3.0",
     "private": true,
-    "description": "Checkout and manage-billing web components for PaySignal. Each talks to your app's own endpoint; pair with a PaySignal backend SDK.",
+    "description": "Web components for PaySignal: a buy button, the checkout page, a customer portal button and an admin link. The buttons talk to your app's own endpoint; pair with a PaySignal backend SDK.",
     "license": "MIT",
     "type": "module",
     "main": "./dist/esm/index.js",

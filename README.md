@@ -9,14 +9,10 @@ The checkout page is the one place the provider's own script runs, on a page you
 ## Installation
 
 ```bash
-npm install @paysignal/ui
+npm install @paysignal/ui lit
 ```
 
-The ESM build in `dist/esm` takes Lit as a peer dependency:
-
-```bash
-npm install lit
-```
+`lit` is a peer dependency of the ESM build in `dist/esm`.
 
 For a plain page, copy the bundled build, `node_modules/@paysignal/ui/dist/browser/paysignal-ui.js`, to where the
 page is served from. It includes Lit. Load it once, in the page's `<head>`:
@@ -67,7 +63,7 @@ of your app. `checkout-page/index.html` in this repo is this page, ready to depl
 | `return-url` | Your page the buyer lands on after paying, with the transaction id appended. It must be `https://`, and is set when the page is deployed, never from the query string |
 
 If the buyer closes the form without paying, the page says "Checkout closed." with a button to open it again.
-The [UI docs](https://paysignal.github.io/pages/docs/ui/checkout/) have the Content-Security-Policy the page
+The [UI docs](https://paysignal.dev/docs/ui/checkout/) have the Content-Security-Policy the page
 needs.
 
 ## Managing
@@ -89,7 +85,7 @@ In the buyer's account settings, once they have bought:
 
 ## Admin
 
-A link to the backend's [admin area](https://paysignal.github.io/pages/docs/dotnet/admin/), for your own admin
+A link to the backend's [admin area](https://paysignal.dev/docs/dotnet/admin/), for your own admin
 pages. It opens in a new tab and styles itself from the text colour around it.
 
 ```html
@@ -109,9 +105,13 @@ elements always send that type, and a form posted from another site with the buy
 The buy and portal buttons take two properties: `body`, extra fields to post, and `fetcher`, a `fetch`
 replacement for an endpoint on another origin or one that needs a bearer token. They ship no CSS: style
 `paysignal-buy__button`, `paysignal-buy__error`, `paysignal-portal__button` and `paysignal-portal__error` from
-your own stylesheet. The [UI docs](https://paysignal.github.io/pages/docs/ui/overview/) cover the events they
+your own stylesheet. The [UI docs](https://paysignal.dev/docs/ui/overview/) cover the events they
 fire and the rest.
 
-## License
+## Docs
 
-[MIT](LICENSE)
+[paysignal.dev/docs](https://paysignal.dev/docs/)
+
+---
+
+Licensed under the MIT License. See [LICENSE](LICENSE) for full terms.

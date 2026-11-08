@@ -2,7 +2,7 @@ import { PaySignalUiError } from './errors.js';
 
 /**
  * How long the app's endpoint has to answer, its body included. A hung endpoint would otherwise
- * leave a button disabled for good, and `<paysignal-manage>`'s blank tab open.
+ * leave a button disabled for good, and `<paysignal-portal>`'s blank tab open.
  */
 export const REQUEST_TIMEOUT_MS = 20_000;
 

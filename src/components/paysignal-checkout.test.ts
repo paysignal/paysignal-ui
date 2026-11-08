@@ -16,12 +16,6 @@ function setQuery(entries: Record<string, string>): void
     history.replaceState(null, '', url.toString());
 }
 
-function jsonFetcher(body: unknown, status = 200): typeof fetch
-{
-    return (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
-}
-
-/** Records every navigation the component asks for, and stops it: the test page must stay put. */
 function captureNavigation(el: HTMLElement): { url: string; replace: boolean }[]
 {
     const seen: { url: string; replace: boolean }[] = [];
@@ -37,277 +31,6 @@ function button(el: HTMLElement): HTMLButtonElement
 {
     return el.querySelector('button')!;
 }
-
-function alertText(el: HTMLElement): string | undefined
-{
-    return el.querySelector('[role="alert"]')?.textContent?.trim();
-}
-
-/** Stands in for AbortSignal.timeout, so the request's time limit can pass at once. */
-function controlTime(): { elapse(): void; restore(): void }
-{
-    const real = AbortSignal.timeout;
-    const deadlines: AbortController[] = [];
-    AbortSignal.timeout = () =>
-    {
-        const deadline = new AbortController();
-        deadlines.push(deadline);
-        return deadline.signal;
-    };
-    return {
-        elapse: () => deadlines.forEach((deadline) => deadline.abort(new DOMException('signal timed out', 'TimeoutError'))),
-        restore: () => { AbortSignal.timeout = real; },
-    };
-}
-
-// ── button mode ───────────────────────────────────────────────────────────────
-
-describe('<paysignal-checkout> in button mode', () =>
-{
-    it('renders a button that says Buy by default', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/api/checkout"></paysignal-checkout>`);
-
-        expect(button(el).textContent?.trim()).to.equal('Buy');
-    });
-
-    it('takes the button text from the label attribute', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" label="Go Pro" endpoint="/x"></paysignal-checkout>`);
-
-        expect(button(el).textContent?.trim()).to.equal('Go Pro');
-    });
-
-    it('posts the plan and the extra body to the endpoint', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/api/checkout"></paysignal-checkout>`);
-        let posted: { url: string; body: unknown } | undefined;
-        el.body = { account: 'acct-1' };
-        el.fetcher = (async (url: string, init: RequestInit) =>
-        {
-            posted = { url, body: JSON.parse(init.body as string) };
-            return new Response(JSON.stringify({ transactionId: 'txn_1' }));
-        }) as unknown as typeof fetch;
-        el.checkoutUrl = 'https://checkout.example.dev/';
-        captureNavigation(el);
-
-        button(el).click();
-        await waitUntil(() => posted, 'the request was never made');
-
-        expect(posted).to.deep.equal({ url: '/api/checkout', body: { account: 'acct-1', plan: 'pro' } });
-    });
-
-    it('lets the plan attribute win over a plan in the body', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-        let sent: unknown;
-        el.body = { plan: 'enterprise' };
-        el.fetcher = (async (_url: string, init: RequestInit) =>
-        {
-            sent = JSON.parse(init.body as string);
-            return new Response(JSON.stringify({ transactionId: 'txn_1', checkoutUrl: 'https://pay.example/1' }));
-        }) as unknown as typeof fetch;
-        captureNavigation(el);
-
-        button(el).click();
-        await waitUntil(() => sent, 'the request was never made');
-
-        expect(sent).to.deep.equal({ plan: 'pro' });
-    });
-
-    it('sends the buyer to the checkout page with the transaction and product', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`
-            <paysignal-checkout plan="pro" endpoint="/x" checkout-url="https://checkout.example.dev/" product="lpdf"></paysignal-checkout>
-        `);
-        el.fetcher = jsonFetcher({ transactionId: 'txn_1' });
-        const navigations = captureNavigation(el);
-
-        button(el).click();
-        await waitUntil(() => navigations.length, 'the component never navigated');
-
-        expect(navigations).to.deep.equal([{ url: 'https://checkout.example.dev/?txn_id=txn_1&product=lpdf', replace: false }]);
-    });
-
-    it('works with an endpoint that answers with the backend SDK\'s checkout session as it is', async () =>
-    {
-        // The spec's CheckoutSession, exactly as paysignal-dotnet serialises its CheckoutSession for Paddle.
-        const sdkAnswer = '{"transactionId":"txn_01m6pwkxz4hv5a873wdsdb5j3n","checkoutUrl":null}';
-        const el = await fixture<PaySignalCheckout>(html`
-            <paysignal-checkout plan="pro" endpoint="/x" checkout-url="https://checkout.example.dev/"></paysignal-checkout>
-        `);
-        el.fetcher = (async () => new Response(sdkAnswer, { headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
-        const navigations = captureNavigation(el);
-
-        button(el).click();
-        await waitUntil(() => navigations.length, 'the component never navigated');
-
-        expect(alertText(el)).to.equal(undefined);
-        expect(navigations).to.deep.equal([
-            { url: 'https://checkout.example.dev/?txn_id=txn_01m6pwkxz4hv5a873wdsdb5j3n', replace: false },
-        ]);
-    });
-
-    it('sends the buyer to the providers own page when there is no checkout page', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-        el.fetcher = jsonFetcher({ transactionId: 'cs_1', checkoutUrl: 'https://pay.stripe.example/c/cs_1' });
-        const navigations = captureNavigation(el);
-
-        button(el).click();
-        await waitUntil(() => navigations.length, 'the component never navigated');
-
-        expect(navigations[0].url).to.equal('https://pay.stripe.example/c/cs_1');
-    });
-
-    it('disables the button while the request is in flight', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-        let release!: () => void;
-        el.fetcher = (() => new Promise<Response>((resolve) =>
-        {
-            release = () => resolve(new Response(JSON.stringify({ transactionId: 't', checkoutUrl: 'https://pay.example/t' })));
-        })) as unknown as typeof fetch;
-        captureNavigation(el);
-
-        button(el).click();
-        await elementUpdated(el);
-        expect(button(el).disabled).to.equal(true);
-
-        release();
-        await waitUntil(() => !button(el).disabled, 'the button was never re-enabled');
-    });
-
-    it('says so and raises an error event when the endpoint refuses, and lets the buyer try again', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-        el.fetcher = jsonFetcher({ title: 'Forbidden' }, 403);
-        const navigations = captureNavigation(el);
-        const errors: CustomEvent[] = [];
-        el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
-
-        button(el).click();
-        await waitUntil(() => alertText(el), 'no alert was shown');
-
-        expect(alertText(el)).to.equal('Could not start checkout. Try again.');
-        expect(errors).to.have.length(1);
-        expect(errors[0].detail.error.status).to.equal(403);
-        expect(navigations).to.have.length(0);
-        expect(button(el).disabled).to.equal(false);
-    });
-
-    it('raises an error event when there is nowhere to send the buyer', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-        el.fetcher = jsonFetcher({ transactionId: 'txn_1', checkoutUrl: null });
-        const navigations = captureNavigation(el);
-
-        button(el).click();
-        await waitUntil(() => alertText(el), 'no alert was shown');
-
-        expect(navigations).to.have.length(0);
-    });
-
-    it('raises an error event when the endpoint attribute is missing', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro"></paysignal-checkout>`);
-        const errors: CustomEvent[] = [];
-        el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
-
-        button(el).click();
-        await waitUntil(() => alertText(el), 'no alert was shown');
-
-        expect(errors).to.have.length(1);
-    });
-
-    it('gives up on an endpoint that never answers, and lets the buyer try again', async () =>
-    {
-        const time = controlTime();
-        try
-        {
-            const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout plan="pro" endpoint="/x"></paysignal-checkout>`);
-            el.fetcher = (() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
-            const errors: CustomEvent[] = [];
-            el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
-
-            button(el).click();
-            await elementUpdated(el);
-            expect(button(el).disabled).to.equal(true);
-
-            time.elapse();
-            await waitUntil(() => alertText(el), 'no alert was shown');
-
-            expect(alertText(el)).to.equal('Could not start checkout. Try again.');
-            expect(errors[0].detail.error.message).to.equal('/x did not answer within 20 seconds.');
-            expect(button(el).disabled).to.equal(false);
-        }
-        finally
-        {
-            time.restore();
-        }
-    });
-});
-
-// ── choosing the mode ─────────────────────────────────────────────────────────
-
-describe('<paysignal-checkout> choosing its mode', () =>
-{
-    afterEach(() =>
-    {
-        delete window.Paddle;
-        history.replaceState(null, '', ORIGINAL_URL);
-    });
-
-    it('renders nothing while it has neither a plan nor a client token', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout endpoint="/x"></paysignal-checkout>`);
-        await aTimeout(0);
-
-        expect(el.textContent?.trim()).to.equal('');
-    });
-
-    it('becomes a button with no error when the plan is set after the first render', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout endpoint="/x"></paysignal-checkout>`);
-        await aTimeout(0);
-
-        el.plan = 'pro';
-        await elementUpdated(el);
-        await aTimeout(0);
-
-        expect(button(el).textContent?.trim()).to.equal('Buy');
-        expect(alertText(el)).to.equal(undefined);
-    });
-
-    it('drops what page mode said when it becomes a button', async () =>
-    {
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout client-token="" endpoint="/x"></paysignal-checkout>`);
-        await waitUntil(() => el.textContent?.includes('Invalid checkout link.'), 'the page never said the link was invalid');
-
-        el.plan = 'pro';
-        await elementUpdated(el);
-
-        expect(button(el).textContent?.trim()).to.equal('Buy');
-        expect(alertText(el)).to.equal(undefined);
-        expect(el.textContent).not.to.contain('Invalid checkout link.');
-    });
-
-    it('starts the checkout page when the client token is set after the first render', async () =>
-    {
-        const paddle = installFakePaddle();
-        setQuery({ txn_id: 'txn_1' });
-        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout></paysignal-checkout>`);
-        await aTimeout(0);
-        expect(paddle.opened).to.have.length(0);
-
-        el.clientToken = 'live_tok';
-        await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
-
-        expect(paddle.opened[0].transactionId).to.equal('txn_1');
-    });
-});
-
-// ── page mode ─────────────────────────────────────────────────────────────────
 
 interface FakePaddle
 {
@@ -367,7 +90,38 @@ function navigationApi(): object
     return (window as unknown as { navigation: object }).navigation;
 }
 
-describe('<paysignal-checkout> in page mode', () =>
+describe('<paysignal-checkout> before it has a client token', () =>
+{
+    afterEach(() =>
+    {
+        delete window.Paddle;
+        history.replaceState(null, '', ORIGINAL_URL);
+    });
+
+    it('renders nothing while the client token is not set', async () =>
+    {
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout></paysignal-checkout>`);
+        await aTimeout(0);
+
+        expect(el.textContent?.trim()).to.equal('');
+    });
+
+    it('starts the checkout page when the client token is set after the first render', async () =>
+    {
+        const paddle = installFakePaddle();
+        setQuery({ txn_id: 'txn_1' });
+        const el = await fixture<PaySignalCheckout>(html`<paysignal-checkout></paysignal-checkout>`);
+        await aTimeout(0);
+        expect(paddle.opened).to.have.length(0);
+
+        el.clientToken = 'live_tok';
+        await waitUntil(() => paddle.opened.length, 'the overlay was never opened');
+
+        expect(paddle.opened[0].transactionId).to.equal('txn_1');
+    });
+});
+
+describe('<paysignal-checkout>', () =>
 {
     afterEach(() =>
     {

@@ -2,7 +2,7 @@ import { LitElement, css, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { PAYSIGNAL_MARK } from './brand-mark.js';
 
-// A self-contained, self-styled button, unlike <paysignal-checkout> and <paysignal-manage>: this is
+// A self-contained, self-styled button, unlike <paysignal-buy>, <paysignal-checkout> and <paysignal-portal>: this is
 // a secondary launcher an app drops into its own admin chrome (a sidebar, a settings page), not the
 // app's primary UI, so it should not need the host to write CSS for it to look right. Colour comes
 // from currentColor and color-mix against it, so it reads correctly on whatever the host's text colour
@@ -66,8 +66,8 @@ const styles = css`
  * sits on the app's own pages, which PaySignal doesn't render, so it can't know the app's path base: an app
  * under `UsePathBase("/myapp")` sets `href` to `/myapp/paysignal/admin`.
  */
-@customElement('paysignal-admin-open')
-export class PaySignalAdminOpen extends LitElement
+@customElement('paysignal-admin')
+export class PaySignalAdmin extends LitElement
 {
     static override styles = styles;
 
@@ -92,6 +92,6 @@ declare global
 {
     interface HTMLElementTagNameMap
     {
-        'paysignal-admin-open': PaySignalAdminOpen;
+        'paysignal-admin': PaySignalAdmin;
     }
 }

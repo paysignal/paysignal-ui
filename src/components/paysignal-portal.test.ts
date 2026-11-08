@@ -1,6 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
-import './paysignal-manage.js';
-import type { PaySignalManage } from './paysignal-manage.js';
+import './paysignal-portal.js';
+import type { PaySignalPortal } from './paysignal-portal.js';
 
 /** The tab the component opens, as far as it matters: where it is pointed, and whether it was closed. */
 interface FakeTab
@@ -65,7 +65,7 @@ function controlTime(): { elapse(): void; restore(): void }
     };
 }
 
-describe('<paysignal-manage>', () =>
+describe('<paysignal-portal>', () =>
 {
     afterEach(() =>
     {
@@ -74,14 +74,14 @@ describe('<paysignal-manage>', () =>
 
     it('renders a button that says Manage billing by default', async () =>
     {
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/api/portal"></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/api/portal"></paysignal-portal>`);
 
         expect(el.querySelector('button')?.textContent?.trim()).to.equal('Manage billing');
     });
 
     it('takes the button text from the label attribute', async () =>
     {
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/x" label="Billing"></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/x" label="Billing"></paysignal-portal>`);
 
         expect(el.querySelector('button')?.textContent?.trim()).to.equal('Billing');
     });
@@ -90,7 +90,7 @@ describe('<paysignal-manage>', () =>
     {
         const tab = makeTab();
         const { calls } = stubOpen(tab);
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/api/portal"></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/api/portal"></paysignal-portal>`);
         let posted: unknown;
         el.body = { account: 'acct-1' };
         el.fetcher = (async (_url: string, init: RequestInit) =>
@@ -113,7 +113,7 @@ describe('<paysignal-manage>', () =>
     it('sends an empty object when there is no body', async () =>
     {
         stubOpen(makeTab());
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/x"></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/x"></paysignal-portal>`);
         let posted: unknown;
         el.fetcher = (async (_url: string, init: RequestInit) =>
         {
@@ -130,7 +130,7 @@ describe('<paysignal-manage>', () =>
     it('says so, and makes no request, when the browser blocks the tab', async () =>
     {
         stubOpen(null);
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/x"></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/x"></paysignal-portal>`);
         let requested = false;
         el.fetcher = (async () =>
         {
@@ -153,7 +153,7 @@ describe('<paysignal-manage>', () =>
     {
         const tab = makeTab();
         stubOpen(tab);
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/x"></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/x"></paysignal-portal>`);
         el.fetcher = jsonFetcher({ title: 'Forbidden' }, 403);
         const errors: CustomEvent[] = [];
         el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
@@ -175,7 +175,7 @@ describe('<paysignal-manage>', () =>
         {
             const tab = makeTab();
             stubOpen(tab);
-            const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/x"></paysignal-manage>`);
+            const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/x"></paysignal-portal>`);
             el.fetcher = (() => new Promise<Response>(() => undefined)) as unknown as typeof fetch;
             const errors: CustomEvent[] = [];
             el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
@@ -199,7 +199,7 @@ describe('<paysignal-manage>', () =>
     {
         const tab = makeTab();
         stubOpen(tab);
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage endpoint="/x"></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal endpoint="/x"></paysignal-portal>`);
         el.fetcher = jsonFetcher({ portalUrl: 'javascript:alert(1)' });
 
         el.querySelector('button')!.click();
@@ -212,7 +212,7 @@ describe('<paysignal-manage>', () =>
     it('raises an error event when the endpoint attribute is missing', async () =>
     {
         const { calls } = stubOpen(makeTab());
-        const el = await fixture<PaySignalManage>(html`<paysignal-manage></paysignal-manage>`);
+        const el = await fixture<PaySignalPortal>(html`<paysignal-portal></paysignal-portal>`);
         const errors: CustomEvent[] = [];
         el.addEventListener('paysignal-error', (event) => errors.push(event as CustomEvent));
 

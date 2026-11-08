@@ -12,8 +12,8 @@ import { navigableUrl } from '../urls.js';
  *
  * @fires paysignal-error - When a step fails. `detail` is `{ message, error }`.
  */
-@customElement('paysignal-manage')
-export class PaySignalManage extends LitElement
+@customElement('paysignal-portal')
+export class PaySignalPortal extends LitElement
 {
     /** The app's route that opens a portal session for the signed-in buyer. */
     @property() accessor endpoint: string | undefined = undefined;
@@ -40,14 +40,14 @@ export class PaySignalManage extends LitElement
         return html`
             <button
                 type="button"
-                class="paysignal-manage__button"
+                class="paysignal-portal__button"
                 ?disabled=${this._busy}
                 aria-busy=${this._busy ? 'true' : 'false'}
                 @click=${this.handleClick}
             >${this.label}</button>
             ${this._error
                 ? html`
-                    <p class="paysignal-manage__error" role="alert">${this._error}</p>
+                    <p class="paysignal-portal__error" role="alert">${this._error}</p>
                 `
                 : nothing
             }
@@ -114,6 +114,6 @@ declare global
 {
     interface HTMLElementTagNameMap
     {
-        'paysignal-manage': PaySignalManage;
+        'paysignal-portal': PaySignalPortal;
     }
 }

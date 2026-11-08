@@ -1,175 +1,116 @@
-# @paysignal/ui
+# PaySignal Web Components
 
-Three web components for PaySignal: one starts a purchase, one opens the customer portal, and one
-links to the admin area. None talks to a payment provider's API. The first two call **your app's own
-endpoint**, which checks who is asking and calls `IPaySignal`.
+The browser side of [PaySignal](https://github.com/paysignal/paysignal), a library for payment integration. Four
+elements: a buy button, the checkout page, a button that opens the provider's customer portal, and a link to the
+admin area. None calls the payment provider's API. The buttons post to **your app's own routes**, which check
+who is asking and call the backend, [PaySignal for ASP.NET Core](https://github.com/paysignal/paysignal-dotnet).
+The checkout page is the one place the provider's own script runs, on a page you host.
 
-Not published yet (`private` in `package.json`). Build it and copy `dist/browser/paysignal-ui.js`, or
-depend on the ESM build in `dist/esm`. Lit is a peer dependency of the ESM build.
+## Installation
 
-## `<paysignal-checkout>`
+```bash
+npm install @paysignal/ui
+```
 
-Button mode, when `plan` is set:
+The ESM build in `dist/esm` takes Lit as a peer dependency:
+
+```bash
+npm install lit
+```
+
+For a plain page, copy the bundled build, `node_modules/@paysignal/ui/dist/browser/paysignal-ui.js`, to where the
+page is served from. It includes Lit. Load it once, in the page's `<head>`:
 
 ```html
-<paysignal-checkout plan="pro" endpoint="/api/checkout" label="Go Pro"
-                    checkout-url="https://checkout.example.com/" product="myapp"></paysignal-checkout>
+<script defer src="paysignal-ui.js"></script>
 ```
 
-On click it POSTs `{ "plan": "pro" }` (plus any fields in the `body` property) to `endpoint`, as
-`application/json`, and expects `{ "transactionId": "…", "checkoutUrl": "…" | null }`: what the backend SDK's
-create-checkout returns, so the endpoint can answer with that as it is. It then goes to `checkout-url` with
-`?txn_id=` (and `&product=`), or, with no `checkout-url`, to the returned `checkoutUrl`. Stripe returns its
-own hosted page, so a Stripe app sets no `checkout-url`.
+## Buying
 
-The endpoint should refuse a request that isn't `application/json` with 415: the element always sends that
-type, and a form posted from another site with the buyer's cookies can't. The same goes for
-`<paysignal-manage>`'s endpoint.
-
-Page mode, when `client-token` is set and there is no `plan`. This is the checkout page for Paddle:
+On a pricing page, one `<paysignal-buy>` per thing to buy:
 
 ```html
-<paysignal-checkout client-token="live_…"
-                    return-url="https://your.app/{product}/activate"></paysignal-checkout>
+<paysignal-buy
+    item="pro"
+    label="Go Pro"
+    endpoint="/api/checkout"
+    checkout-url="https://checkout.example.com/"
+    >
+</paysignal-buy>
 ```
 
-It reads `txn_id` (or Paddle's `_ptxn`) from the URL, loads Paddle.js from Paddle's CDN, initialises it
-with `client-token` and opens the overlay. When the payment completes it goes to `return-url` with
-`?_ptxn=<transaction>` appended. If the buyer closes the overlay without paying, the page says "Checkout
-closed." with a button that opens the overlay again, and goes back when there is a page to go back to.
-A page opened in a new tab, or from a link in Paddle's email, has none.
+| Attribute | |
+|---|---|
+| `item` | Your app's name for what is being bought: a product, a service or a subscription. The element posts `{ "item": "pro" }` to `endpoint`, and it comes back to your backend in `Purchased.Item` |
+| `endpoint` | The checkout route of your own app. It maps `item` to a price and starts the checkout, answering `{ "transactionId": "…", "checkoutUrl": "…" }` |
+| `checkout-url` | The page where the buyer pays, below. The button sends them there with the transaction id |
+| `label` | The button text. `Buy` by default |
 
-With neither `plan` nor `client-token` the element renders nothing, so a framework that sets `plan`
-after the first render gets its button and nothing else.
+## Paying
 
-The token's prefix says the environment: Paddle starts sandbox tokens with `test_` and live ones with
-`live_`. `sandbox` is optional. When it is set and disagrees with the token, the page shows "Invalid
-checkout link." rather than open a checkout Paddle.js would refuse, and so does a token with neither
-prefix, such as a placeholder left in at deploy. The `paysignal-error` event says which.
-
-`return-url` is set when the page is deployed and never taken from the query string. It must start with
-`https://`, and `{product}` in it is filled from `?product=` only when that is lowercase letters, digits
-and hyphens. When no URL can be built the page says the payment is complete (`complete-message` sets the
-words) and stops. `checkout-page/index.html` is a starting point.
-
-| Attribute | Mode | |
-|---|---|---|
-| `endpoint`, `plan`, `label`, `checkout-url`, `product` | button | as above; `label` defaults to `Buy` |
-| `client-token`, `sandbox`, `return-url`, `complete-message` | page | `sandbox`, optional, is `true` or `false` |
-
-Properties: `body` (extra fields to send) and `fetcher` (a `fetch` replacement, such as AuthStack's
-`authenticatedFetch`). Requests use same-origin credentials, so an endpoint on another origin gets no
-cookies: give it a `fetcher` that sends what it needs. A request gives up after 20 seconds, and fails like
-any other, so a hung endpoint never leaves the button disabled.
-
-### The checkout page's Content-Security-Policy
-
-What Paddle.js needs, besides the page's own script:
-
-| Directive | Sandbox (`test_` token) | Live (`live_` token) |
-|---|---|---|
-| `script-src` | `https://cdn.paddle.com` | `https://cdn.paddle.com` |
-| `style-src` | `https://sandbox-cdn.paddle.com 'unsafe-inline'` | `https://cdn.paddle.com 'unsafe-inline'` |
-| `frame-src` | `https://sandbox-buy.paddle.com` | `https://buy.paddle.com` |
-
-The sandbox column was checked with an overlay opened, closed and reopened under
-`default-src 'none'`. The live hosts are the ones Paddle.js names for its live environment. The inline
-styles are the overlay's own, which Paddle.js adds to the page. The page needs no `connect-src`.
-Paddle also asks for the page's host to be approved in its checkout settings before a live overlay opens.
-
-## `<paysignal-manage>`
+The checkout page is a static page of yours with one `<paysignal-checkout>`, given the provider's client token.
+It loads the provider's script and opens its payment form, then sends the buyer on to `return-url`. It is a
+separate URL so it can live on its own domain, keeping the provider's script and its Content-Security-Policy out
+of your app. `checkout-page/index.html` in this repo is this page, ready to deploy.
 
 ```html
-<paysignal-manage endpoint="/api/billing/portal" label="Manage billing"></paysignal-manage>
+<paysignal-checkout
+    client-token="live_…"
+    return-url="https://your.app/activate"
+    >
+</paysignal-checkout>
 ```
 
-On click it POSTs `body` (or `{}`) to `endpoint`, expects `{ "portalUrl": "…" }`, and opens that in a new
-tab. Renewal, cancellation, payment method, invoices and receipts are all the provider's portal.
+| Attribute | |
+|---|---|
+| `client-token` | The provider's client-side token for the environment. Paddle's starts with `test_` for the sandbox and `live_` for live |
+| `return-url` | Your page the buyer lands on after paying, with the transaction id appended. It must be `https://`, and is set when the page is deployed, never from the query string |
 
-The tab is opened during the click, before the request, because a tab opened after an `await` is often
-blocked as a pop-up; it is pointed at the portal when your endpoint answers, and closed if it fails or
-doesn't answer within 20 seconds. Same properties as the checkout button: `body` and `fetcher`.
+If the buyer closes the form without paying, the page says "Checkout closed." with a button to open it again.
+The [UI docs](https://paysignal.github.io/pages/docs/ui/checkout/) have the Content-Security-Policy the page
+needs.
 
-## `<paysignal-admin-open>`
+## Managing
+
+In the buyer's account settings, once they have bought:
 
 ```html
-<paysignal-admin-open href="/paysignal/admin" label="PaySignal Admin"></paysignal-admin-open>
+<paysignal-portal
+    label="Manage billing"
+    endpoint="/api/billing/portal"
+    >
+</paysignal-portal>
 ```
 
-A link to the admin area of the .NET SDK, opened in a new tab, for an app's own admin pages. Unlike the
-other two it styles itself, from the text colour around it, and calls nothing. `href` defaults to
-`/paysignal/admin`; set it when the app maps PaySignal under another prefix or runs under a path base,
-which the element can't see.
+| Attribute | |
+|---|---|
+| `endpoint` | The portal route of your own app. It answers `{ "portalUrl": "…" }`, which the element opens in a new tab: the provider's customer portal, where the buyer changes the payment method, cancels, or downloads invoices |
+| `label` | The button text |
 
-## Events
+## Admin
 
-`<paysignal-checkout>` and `<paysignal-manage>` bubble these from themselves.
+A link to the backend's [admin area](https://paysignal.github.io/pages/docs/dotnet/admin/), for your own admin
+pages. It opens in a new tab and styles itself from the text colour around it.
 
-| Event | When | `detail` |
-|---|---|---|
-| `paysignal-navigate` (checkout) | before it navigates; cancel to handle navigation yourself | `{ url, replace }` |
-| `paysignal-dismissed` (checkout, page mode) | the buyer closed the overlay without paying; cancel to stop it going back | none |
-| `paysignal-error` | a step failed | `{ message, error }` |
-
-Errors are shown in a `role="alert"` paragraph. Neither the endpoint's reply nor a provider's error text
-is rendered.
-
-`error` is a `PaySignalUiError`. When your endpoint answered with an error, its `status` is that answer's
-HTTP status. The element shows the same message for every failure, so to send a buyer whose session has
-ended to sign in, listen for the event and look for a 401:
-
-```js
-el.addEventListener('paysignal-error', (event) =>
-{
-    if (event.detail.error.status === 401) location.assign('/sign-in');
-});
+```html
+<paysignal-admin href="/paysignal/admin" label="PaySignal Admin"></paysignal-admin>
 ```
 
-A request that never reached the endpoint, or got no answer within 20 seconds, has no `status`.
+`href` defaults to `/paysignal/admin`. Set it when the backend maps PaySignal under another prefix or the app
+runs under a path base.
 
-## Styling
+## Your routes
 
-The elements render into light DOM and ship no CSS. Style the classes from your own stylesheet:
-`paysignal-checkout__button`, `paysignal-checkout__status`, `paysignal-checkout__error`,
-`paysignal-manage__button` and `paysignal-manage__error`. The checkout page's "Reopen checkout" button is a
-`paysignal-checkout__button` too.
+The two routes are a few lines each with PaySignal for ASP.NET Core: see
+[its README](https://github.com/paysignal/paysignal-dotnet#the-routes-the-web-components-post-to). Any backend
+that answers the same shapes works. A route should refuse a request that isn't `application/json` with 415: the
+elements always send that type, and a form posted from another site with the buyer's cookies can't.
 
-## Navigation is limited to https
-
-Whatever the component is about to open (the returned `checkoutUrl`, `checkout-url`, `portalUrl`) must
-be `https:`, or `http:` to localhost for development. Anything else is refused with an error event.
-
-## Develop
-
-```
-npm install
-npm run typecheck
-npm test               # logic, in Vitest
-npm run test:components # the elements, in Chromium (npx playwright install chromium, once)
-npm run build          # dist/esm and dist/browser/paysignal-ui.js
-```
-
-The admin page (`src/admin/`) is served by `paysignal-dotnet`, which embeds a frozen copy of it. The build
-needs that repo cloned beside this one, as `paysignal/paysignal`'s `repos/` folder holds them, and two clones
-three folders up, which it copies from: relayout's CSS from `relayout/repos/relayout/dist/css`, and the favicon
-from `codesense/logos/dist`.
-
-```
-npm run build:admin              # build dist/admin and copy it into paysignal-dotnet, with its stamp
-npm run build:admin -- --check   # build dist/admin and fail when paysignal-dotnet's copy differs
-```
-
-The stamp, `frozen-copy.json` in the copy, names this repo's commit the copy was built from and a hash of the
-copy. `paysignal-dotnet`'s CI fails when the copy doesn't match the hash, or when the commit is marked `-dirty`,
-as when it was built from changes not committed here: commit here first, then build and commit the copy there.
-The JSON between the page and the .NET endpoints is the two repos' own contract, not in the spec.
-
-## Contract
-
-The two endpoints the components call, their request and response shapes, and the URL the checkout page is
-opened with are specified in `spec/openapi.yaml` in `paysignal/paysignal`. `src/api.ts` mirrors the
-response shapes by hand, and the tests answer with them as the spec names them, the way `paysignal-dotnet`
-writes them. Nothing here reads the spec file itself.
+The buy and portal buttons take two properties: `body`, extra fields to post, and `fetcher`, a `fetch`
+replacement for an endpoint on another origin or one that needs a bearer token. They ship no CSS: style
+`paysignal-buy__button`, `paysignal-buy__error`, `paysignal-portal__button` and `paysignal-portal__error` from
+your own stylesheet. The [UI docs](https://paysignal.github.io/pages/docs/ui/overview/) cover the events they
+fire and the rest.
 
 ## License
 

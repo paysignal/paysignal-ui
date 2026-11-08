@@ -65,7 +65,7 @@ export function buildReturnUrl(
 }
 
 /**
- * Where button mode sends the buyer once the app has created the transaction: the checkout page
+ * Where `<paysignal-buy>` sends the buyer once the app has created the transaction: the checkout page
  * (the element's `checkout-url`) with the transaction as `txn_id`, and the product, in its query,
  * or, when there is none, the page the provider returned.
  *

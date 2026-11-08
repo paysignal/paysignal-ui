@@ -13,20 +13,20 @@ describe('requestCheckoutSession', () =>
     {
         const fetcher = answering({ transactionId: 'txn_1' });
 
-        await requestCheckoutSession('/api/checkout', { plan: 'pro' }, fetcher);
+        await requestCheckoutSession('/api/checkout', { item: 'pro' }, fetcher);
 
         const [url, init] = vi.mocked(fetcher).mock.calls[0];
         expect(url).toBe('/api/checkout');
         expect(init?.method).toBe('POST');
         expect(init?.credentials).toBe('same-origin');
         expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
-        expect(JSON.parse(init?.body as string)).toEqual({ plan: 'pro' });
+        expect(JSON.parse(init?.body as string)).toEqual({ item: 'pro' });
     });
 
     it('returns the transaction and the providers page', async () =>
     {
         const session = await requestCheckoutSession(
-            '/api/checkout', { plan: 'pro' }, answering({ transactionId: 'cs_1', checkoutUrl: 'https://pay.example/cs_1' }));
+            '/api/checkout', { item: 'pro' }, answering({ transactionId: 'cs_1', checkoutUrl: 'https://pay.example/cs_1' }));
 
         expect(session).toEqual({ transactionId: 'cs_1', checkoutUrl: 'https://pay.example/cs_1' });
     });

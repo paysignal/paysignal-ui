@@ -40,6 +40,7 @@
     },
     "devDependencies": {
         "@open-wc/testing": "^4.0.0",
+        "@relayoutui/relayout": "0.8.2",
         "@rollup/plugin-node-resolve": "^15.0.0",
         "@rollup/plugin-typescript": "^11.0.0",
         "@web/dev-server-esbuild": "^2.0.0",

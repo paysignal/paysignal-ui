@@ -1,10 +1,9 @@
 // Builds the admin page's bundle (Lit inlined: the page stands alone) and assembles dist/admin/: the
 // JS, Relayout's CSS from the @relayoutui/relayout release pinned in package.json, the PaySignal
 // favicon copied from its own repo (neither kept here by hand), and the hand-written stylesheet and
-// page. Then copies the folder into the sibling paysignal-dotnet
-// repo, which embeds and serves it, with a stamp naming the commit here it was built from. That copy
-// is a frozen artifact: a change here does nothing until this script runs again and the refreshed
-// copy is committed there.
+// page. Then copies the folder into the sibling paysignal-dotnet repo, which embeds and serves it,
+// with a stamp naming the commit here it was built from. That copy is a frozen artifact: a change
+// here does nothing until this script runs again and the refreshed copy is committed there.
 //
 //   node scripts/build-admin.js           build, then copy into paysignal-dotnet and stamp the copy
 //   node scripts/build-admin.js --check   build, then fail when paysignal-dotnet's copy differs from it

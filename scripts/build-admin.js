@@ -1,9 +1,9 @@
 // Builds the admin page's bundle (Lit inlined: the page stands alone) and assembles dist/admin/: the
-// JS, relayout's CSS and the PaySignal favicon (copied from their own repos, not kept here by hand),
-// and the hand-written stylesheet and page. Then copies the folder into the sibling paysignal-dotnet
-// repo, which embeds and serves it, with a stamp naming the commit here it was built from. That copy
-// is a frozen artifact: a change here does nothing until this script runs again and the refreshed
-// copy is committed there.
+// JS, Relayout's CSS from the @relayoutui/relayout release pinned in package.json, the PaySignal
+// favicon copied from its own repo (neither kept here by hand), and the hand-written stylesheet and
+// page. Then copies the folder into the sibling paysignal-dotnet repo, which embeds and serves it,
+// with a stamp naming the commit here it was built from. That copy is a frozen artifact: a change
+// here does nothing until this script runs again and the refreshed copy is committed there.
 //
 //   node scripts/build-admin.js           build, then copy into paysignal-dotnet and stamp the copy
 //   node scripts/build-admin.js --check   build, then fail when paysignal-dotnet's copy differs from it
@@ -11,6 +11,7 @@ import { rollup } from 'rollup';
 import resolve from '@rollup/plugin-node-resolve';
 import typescript from '@rollup/plugin-typescript';
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, extname, join } from 'node:path';
 import { differences, filesIn, sourceCommit, writeStamp } from './frozen-copy.js';
@@ -47,11 +48,15 @@ await bundle.write({
 });
 await bundle.close();
 
-// ── Copied from sibling repos ──────────────────────────────────────────────────────────────────────
+// ── Relayout ───────────────────────────────────────────────────────────────────────────────────────
+// From the installed release rather than a local build, whose banner has no version: every machine
+// copies the same bytes, and moving to a newer Relayout is a version bump in package.json.
+copyFileSync(createRequire(import.meta.url).resolve('@relayoutui/relayout/relayout.css'), join(assetsDir, 'relayout.css'));
+
+// ── Copied from a sibling repo ─────────────────────────────────────────────────────────────────────
 // paysignal-ui sits at paysignal/repos/paysignal-ui, so three levels up is the folder holding
-// relayout and codesense.
+// codesense.
 const siblings = join(root, '..', '..', '..');
-copyFileSync(join(siblings, 'relayout', 'repos', 'relayout', 'dist', 'css', 'relayout.css'), join(assetsDir, 'relayout.css'));
 copyFileSync(join(siblings, 'codesense', 'logos', 'dist', 'paysignal-favicon.ico'), join(assetsDir, 'paysignal-favicon.ico'));
 
 // ── Hand-written ───────────────────────────────────────────────────────────────────────────────────

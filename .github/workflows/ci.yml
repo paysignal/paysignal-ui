@@ -9,6 +9,7 @@ jobs:
   build-and-test:
     name: Build & test
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -27,8 +28,10 @@ jobs:
       - name: Test
         run: npm test
 
+      # Chromium alone, without --with-deps: the runner has the libraries it needs, and the deps only added fonts
+      # from Ubuntu's mirror, which at times sends them at 60 kB/s.
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Test components
         run: npm run test:components

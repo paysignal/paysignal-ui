@@ -51,21 +51,21 @@ describe('buildReturnUrl', () =>
 
     it('needs no product when the template has no placeholder', () =>
     {
-        const url = buildReturnUrl('https://pinner.example/thanks', undefined, 'txn_1');
+        const url = buildReturnUrl('https://app.example.com/thanks', undefined, 'txn_1');
 
-        expect(url).toBe('https://pinner.example/thanks?_ptxn=txn_1');
+        expect(url).toBe('https://app.example.com/thanks?_ptxn=txn_1');
     });
 
     it('keeps a query string already on the template', () =>
     {
-        const url = buildReturnUrl('https://pinner.example/thanks?from=checkout', undefined, 'txn_1');
+        const url = buildReturnUrl('https://app.example.com/thanks?from=checkout', undefined, 'txn_1');
 
-        expect(url).toBe('https://pinner.example/thanks?from=checkout&_ptxn=txn_1');
+        expect(url).toBe('https://app.example.com/thanks?from=checkout&_ptxn=txn_1');
     });
 
     it('encodes the transaction id', () =>
     {
-        const url = buildReturnUrl('https://pinner.example/thanks', undefined, 'a b&c');
+        const url = buildReturnUrl('https://app.example.com/thanks', undefined, 'a b&c');
 
         expect(new URL(url!).searchParams.get('_ptxn')).toBe('a b&c');
     });

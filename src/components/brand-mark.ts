@@ -1,6 +1,6 @@
 import { html } from 'lit';
 
-// PaySignal's mark, the same drawing as codesense/logos/dist/paysignal-mark.svg, in its fixed gold
+// PaySignal's mark, the same drawing as the logo's SVG file, in its fixed gold
 // whatever the theme: the mark is the one thing that says whose it is. Inlined rather than loaded by
 // URL, so it renders under a strict `default-src 'self'` policy with no img-src exception. Sized by
 // its width and height here; CSS on the svg overrides them where it sits smaller.

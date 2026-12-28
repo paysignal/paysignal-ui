@@ -1,9 +1,17 @@
 {
     "name": "@paysignal/ui",
-    "version": "0.3.0",
-    "private": true,
+    "version": "0.0.0",
     "description": "Web components for PaySignal: a buy button, the checkout page, a customer portal button and an admin link. The buttons talk to your app's own endpoint; pair with a PaySignal backend SDK.",
     "license": "MIT",
+    "author": "paysignal.dev",
+    "homepage": "https://paysignal.dev",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/paysignal/paysignal-ui"
+    },
+    "bugs": {
+        "url": "https://github.com/paysignal/paysignal-ui/issues"
+    },
     "type": "module",
     "main": "./dist/esm/index.js",
     "module": "./dist/esm/index.js",
